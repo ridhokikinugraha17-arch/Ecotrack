@@ -1,0 +1,38 @@
+/* ==========================================================================
+   EcoTrack Lampung — Design Tokens
+   Sumber: DESIGN.md (Stitch) + brief. Semua warna/komponen mengacu ke variabel ini.
+   ========================================================================== */
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/vendor/fonts/plus-jakarta-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:500;font-display:swap;src:url(/assets/vendor/fonts/plus-jakarta-sans-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/vendor/fonts/plus-jakarta-sans-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/vendor/fonts/plus-jakarta-sans-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:800;font-display:swap;src:url(/assets/vendor/fonts/plus-jakarta-sans-latin-800-normal.woff2) format('woff2')}
+
+:root{
+  /* Brand */
+  --forest:#14532D; --forest-2:#166534; --forest-3:#064E3B;
+  --emerald:#059669; --mint:#10B981; --mint-2:#34D399; --lime:#A3E635;
+  --tint:#ECFDF5; --tint-2:#D1FAE5; --tint-3:#F0FDF4;
+  /* Neutral */
+  --bg:#F8FAFC; --surface:#FFFFFF; --surface-2:#F1F5F9; --border:#E2E8F0; --border-2:#CBD5E1;
+  --ink:#0F172A; --ink-2:#1E293B; --muted:#64748B; --muted-2:#94A3B8;
+  /* Signal */
+  --ok:#10B981; --warn:#F59E0B; --danger:#EF4444; --info:#0284C7;
+  --ok-bg:rgba(16,185,129,.12); --warn-bg:#FEFCE8; --danger-bg:#FEF2F2; --info-bg:#F0F9FF;
+  --ok-ink:#065F46; --warn-ink:#A16207; --danger-ink:#B91C1C; --info-ink:#0369A1;
+  /* Shape */
+  --r-sm:8px; --r-md:10px; --r-lg:16px; --r-xl:20px; --r-2xl:24px; --r-pill:9999px;
+  /* Elevation */
+  --sh-1:0 1px 3px 0 rgba(15,23,42,.04),0 1px 2px -1px rgba(15,23,42,.03);
+  --sh-2:0 10px 25px -5px rgba(20,83,45,.08),0 8px 10px -6px rgba(15,23,42,.04);
+  --sh-3:0 25px 50px -12px rgba(15,23,42,.18);
+  --glow:0 6px 20px rgba(16,185,129,.25);
+  --glass:rgba(255,255,255,.82); --glass-b:rgba(255,255,255,.6);
+  /* Type */
+  --font:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  /* Layout */
+  --side:268px; --side-c:76px; --top:64px; --gut:1.5rem; --maxw:1600px;
+  /* Motion */
+  --ease:cubic-bezier(.22,.61,.36,1); --t-fast:.15s; --t:.25s; --t-slow:.6s;
+  --z-side:40; --z-top:30; --z-over:50; --z-modal:70; --z-toast:90;
+}

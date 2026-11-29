@@ -1,1 +1,7 @@
 tools
+migrations
+docs
+assets-src
+legacy-v1
+tests
+README.md

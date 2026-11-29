@@ -1,13 +1,42 @@
-<?php require __DIR__.'/_lib/config.php';
-$s=q("SELECT COUNT(*) a,SUM(status='Selesai') b FROM reports")->fetch();$pts=q('SELECT COUNT(DISTINCT location_id) c FROM reports')->fetch()['c'];$bk=q('SELECT COUNT(*) c FROM waste_banks WHERE active=1')->fetch()['c'];
-$demo=q('SELECT COUNT(*) c FROM reports WHERE is_demo=1')->fetch()['c'];
-$pins=q('SELECT r.title,r.status,l.lat,l.lng FROM reports r JOIN locations l ON l.id=r.location_id')->fetchAll();
-head('Beranda');?>
-<section class="hero"><i class="bi bi-tree-fill deco"></i><div class="container position-relative"><h1>Pantau Lingkungan, Wujudkan Lampung Lebih Bersih</h1><p class="lead mt-3" style="max-width:640px">Platform digital untuk memantau kondisi lingkungan, melaporkan permasalahan sampah, dan bersama-sama mewujudkan Provinsi Lampung yang lebih bersih dan berkelanjutan.</p><a class="btn btn-eco btn-lg me-2 mb-2" href="peta.php"><i class="bi bi-map"></i> Jelajahi Peta Lingkungan</a><a class="btn btn-amber btn-lg mb-2" href="lapor.php"><i class="bi bi-megaphone"></i> Laporkan Permasalahan</a></div></section>
-<div class="container" style="margin-top:-50px;position:relative"><div class="row g-3"><?php foreach([['Total Laporan Masyarakat',$s['a'],'bi-clipboard-data'],['Titik Penumpukan Sampah',$pts,'bi-geo-alt'],['Laporan Selesai Ditangani',$s['b']+0,'bi-check2-circle'],['Bank Sampah Terdaftar',$bk,'bi-recycle']] as $c):?><div class="col-6 col-lg-3"><div class="card card-eco p-3 h-100"><div class="ico mb-2"><i class="bi <?=$c[2]?>"></i></div><div class="stat" data-count="<?=(int)$c[1]?>">0</div><div class="small text-muted"><?=$c[0]?></div></div></div><?php endforeach?></div><?php if($demo):?><p class="small text-muted mt-2 mb-0">Sebagian angka berasal dari data simulasi.</p><?php endif?></div>
-<section id="tentang" class="container py-5 mt-4"><div class="row g-4 align-items-center fade"><div class="col-md-6"><div class="photo"></div></div><div class="col-md-6"><h2 class="fw-bold">Tentang EcoTrack Lampung</h2><p class="text-muted">EcoTrack Lampung mempertemukan warga dan petugas dalam satu sistem. Warga melaporkan sampah dan pencemaran tanpa perlu akun, petugas menindaklanjuti, dan semua orang dapat memantau perkembangannya di peta.</p><p class="text-muted">Tujuannya sederhana: pengelolaan lingkungan yang transparan, cepat ditangani, dan mudah diikuti masyarakat.</p><a class="btn btn-eco" href="lapor.php">Mulai melapor</a></div></div></section>
-<section class="bg-gr py-5"><div class="container"><h2 class="fw-bold mb-4 fade">Fitur utama</h2><div class="row g-3"><?php foreach([['bi-eye','Monitoring Sampah','Lihat titik penumpukan sampah di seluruh Lampung.'],['bi-megaphone','Pelaporan Masyarakat','Kirim laporan dengan foto dan lokasi tanpa login.'],['bi-map','Peta Persebaran Sampah','Filter peta berdasarkan wilayah, kategori, dan status.'],['bi-signpost-split','Tracking Penanganan','Cek status laporan dengan nomor tiket.'],['bi-recycle','Bank Sampah Digital','Temukan bank sampah dan harga tukar per kilogram.'],['bi-bar-chart-line','Dashboard Monitoring','Grafik dan pengelolaan laporan untuk admin dan petugas.']] as $f):?><div class="col-md-6 col-lg-4 fade"><div class="card card-eco p-3 h-100"><div class="ico mb-2"><i class="bi <?=$f[0]?>"></i></div><h5><?=$f[1]?></h5><p class="mb-0 text-muted small"><?=$f[2]?></p></div></div><?php endforeach?></div></div></section>
-<section class="container py-5"><div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2"><h2 class="fw-bold mb-0">Peta lingkungan</h2><a class="btn btn-eco" href="peta.php">Lihat Peta Lengkap</a></div><div id="map" class="map"></div><p class="small mt-2"><span style="color:#EF4444">&#9679;</span> Menunggu &nbsp;<span style="color:#F59E0B">&#9679;</span> Dalam proses &nbsp;<span style="color:#10B981">&#9679;</span> Selesai</p></section>
-<section class="bg-soft py-5"><div class="container"><h2 class="fw-bold mb-4">Alur pelaporan</h2><div class="row g-4"><?php foreach(['Temukan permasalahan lingkungan di sekitar Anda.','Kirim laporan beserta lokasi di peta dan foto.','Pantau proses penanganannya dengan nomor tiket.'] as $i=>$t):?><div class="col-md-4 d-flex gap-3"><div class="step flex-shrink-0"><?=$i+1?></div><p class="mb-0 pt-2"><?=$t?></p></div><?php endforeach?></div></div></section>
-<div class="container mt-5"><section class="cta text-center"><h2 class="fw-bold">Perubahan Lingkungan Dimulai dari Kita</h2><p class="mx-auto" style="max-width:560px">Jadilah bagian dari masyarakat yang peduli terhadap kebersihan dan kelestarian lingkungan Lampung.</p><a class="btn btn-amber btn-lg" href="lapor.php">Buat Laporan Sekarang</a></section></div>
-<?php foot("const m=L.map('map').setView(LL,9);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(m);".'const P='.json_encode($pins).";P.forEach(p=>L.marker([p.lat,p.lng],{icon:dot(p.status=='Selesai'?'#10B981':p.status=='Menunggu'?'#EF4444':p.status=='Ditolak'?'#6B7280':'#F59E0B')}).addTo(m).bindPopup(p.title+'<br>'+p.status));");
+<?php
+/* Front controller tunggal. Seluruh URL diarahkan ke sini oleh vercel.json (hanya 1 function Vercel terpakai,
+   sehingga batas 12 function paket Hobby tidak lagi menjadi kendala). Handler ada di api/_lib/pages/*.php. */
+require __DIR__.'/_lib/core.php';
+
+$path=(string)($_GET['__p']??parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH));unset($_GET['__p']);
+$path='/'.trim(rawurldecode($path),'/');if(strlen($path)>200||preg_match('/[\x00-\x1F]/',$path)){http_response_code(400);exit('Bad request');}
+$GLOBALS['REQ_PATH']=$path;
+$M=$_SERVER['REQUEST_METHOD']??'GET';
+if(in_array($path,['/register','/signup'],true))redirect('/daftar',301); /* URL lama (v2) */
+
+/* [pola regex, berkas, fungsi, metode yang diizinkan] */
+const ROUTES=[
+ ['/','public','h_home'],['/dashboard','analytics','h_dashboard'],['/sipsn','analytics','h_sipsn'],['/analisis','analytics','h_analisis'],['/statistik','analytics','h_statistik'],['/peta','analytics','h_peta'],
+ ['/lingkungan','public','h_info'],['/tentang','public','h_info'],
+ ['/banksampah','bank','h_bank_list'],['/banksampah/(\d+)','bank','h_bank_detail'],
+ ['/lapor','report','h_lapor',['GET','POST']],['/cek','report','h_cek'],['/media/([a-f0-9]{24})','report','h_media'],
+ ['/login','auth','h_login',['GET','POST']],['/daftar','auth','h_register',['GET','POST']],['/lupa-sandi','auth','h_forgot',['GET','POST']],['/reset-sandi','auth','h_reset',['GET','POST']],['/logout','auth','h_logout',['GET','POST']],['/akun','auth','h_account',['GET','POST']],
+ ['/admin','admin','h_admin_home'],['/admin/laporan','admin','h_admin_reports'],['/admin/laporan/(\d+)','admin','h_admin_report',['GET','POST']],
+ ['/admin/banksampah','admin_data','h_admin_banks',['GET','POST']],['/admin/banksampah/(baru|\d+)','admin_data','h_admin_bank_form',['GET','POST']],
+ ['/admin/fasilitas','admin_data','h_admin_facilities',['GET','POST']],['/admin/sipsn','sipsn_admin','h_admin_sipsn',['GET','POST']],
+ ['/admin/pengguna','admin','h_admin_users',['GET','POST']],['/admin/audit','admin','h_admin_audit'],
+ ['/petugas','petugas','h_petugas_home'],['/petugas/tugas/(\d+)','petugas','h_petugas_task',['GET','POST']],
+ ['/api/notifikasi','api','h_api_notif',['GET','POST']],['/api/peta/laporan','api','h_api_map_reports'],['/api/banksampah','api','h_api_banks'],['/api/fasilitas','api','h_api_facilities'],
+ ['/api/komposisi','api','h_api_composition'],['/api/health','api','h_api_health'],['/api/admin/laporan','api','h_api_admin_reports'],['/export/laporan.csv','api','h_export_reports_csv'],['/export/spasial.geojson','api','h_export_geojson'],
+];
+try{
+ foreach(ROUTES as $r){
+  if(!preg_match('#^'.$r[0].'$#',$path,$m))continue;
+  if(!in_array($M,$r[3]??['GET','HEAD'],true)){header('Allow: '.implode(', ',$r[3]??['GET','HEAD']));http_response_code(405);exit('Metode tidak didukung');}
+  require __DIR__.'/_lib/pages/'.$r[1].'.php';array_shift($m);$r[2]($m);
+  if(ob_get_level())ob_end_flush();exit;
+ }
+ error_page(404,'Halaman tidak ditemukan','Alamat yang Anda buka tidak tersedia atau sudah dipindahkan.');
+}catch(PDOException $x){
+ error_log('[ecotrack] DB: '.$x->getMessage());
+ $miss=str_contains($x->getMessage(),"doesn't exist")||str_contains($x->getMessage(),'Unknown column');
+ error_page(503,$miss?'Database belum diperbarui':'Database tidak dapat diakses',$miss?'Struktur database belum sesuai. Administrator perlu menjalankan: php tools/migrate.php':'Periksa variabel lingkungan DB_* dan koneksi database, lalu muat ulang halaman.');
+}catch(Throwable $x){
+ error_log('[ecotrack] '.get_class($x).': '.$x->getMessage().' @'.$x->getFile().':'.$x->getLine());
+ error_page(500,'Terjadi kesalahan','Server mengalami masalah saat memproses permintaan. Silakan coba lagi sebentar lagi.');
+}
