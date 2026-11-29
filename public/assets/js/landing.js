@@ -2,51 +2,19 @@
 (function () {
   'use strict';
   const { $, esc } = UI;
-  let D = {}; try { const node = $('#landData'); if (node) D = JSON.parse(node.textContent || '{}'); } catch (e) {}
+  let D = {}; try { D = JSON.parse($('#landData').textContent); } catch (e) {}
   const nf = (v, d = 0) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: d }).format(v);
 
-  /* --- tren per tahun: gunakan JSON tertanam, lalu fallback ke API SIPSN aktual --- */
+  /* --- tren per tahun --- */
   const cv = $('#lcTrend');
-  async function renderTrend() {
-    if (!cv) return;
-    try {
-      if (!Array.isArray(D.years) || !D.years.length) {
-        const response = await fetch('/sipsn?format=json', { headers: { Accept: 'application/json' }, cache: 'no-store' });
-        if (!response.ok) throw new Error('API SIPSN HTTP ' + response.status);
-        const payload = await response.json();
-        if (!payload.ok || !Array.isArray(payload.data)) throw new Error('Format API SIPSN tidak sesuai');
-        const groups = new Map();
-        payload.data.forEach(row => {
-          const year = Number(row.tahun);
-          if (!Number.isFinite(year)) return;
-          const item = groups.get(year) || { tahun: year, n: 0, tahunan: 0, harian: 0 };
-          item.n += 1; item.tahunan += Number(row.tahunan) || 0; item.harian += Number(row.harian) || 0;
-          groups.set(year, item);
-        });
-        D.years = [...groups.values()].sort((a, b) => a.tahun - b.tahun);
-      }
-      if (!window.Chart) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = '/assets/vendor/chartjs/chart.umd.min.js?v=4.4.3';
-          script.onload = resolve; script.onerror = () => reject(new Error('Chart.js gagal dimuat'));
-          document.head.appendChild(script);
-        });
-      }
-      if (!D.years.length) throw new Error('Dataset SIPSN kosong');
-      Chart.defaults.font.family = "'Plus Jakarta Sans',system-ui,sans-serif"; Chart.defaults.color = '#64748B';
-      new Chart(cv, { type: 'bar',
-        data: { labels: D.years.map(y => y.tahun), datasets: [{ label: 'Timbulan (ton/tahun)', data: D.years.map(y => Math.round(y.tahunan)), backgroundColor: D.years.map((y, i) => i === D.years.length - 1 ? '#14532D' : '#A7F3D0'), borderRadius: 8, maxBarThickness: 56 }] },
-        options: { responsive: true, maintainAspectRatio: false, animation: UI.reduce ? false : { duration: 900, easing: 'easeOutQuart' },
-          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => nf(c.parsed.y) + ' ton/tahun', afterLabel: c => D.years[c.dataIndex].n + ' kab/kota terdata' } } },
-          scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { callback: v => nf(v / 1000) + ' rb' } }, x: { grid: { display: false } } } } });
-    } catch (error) {
-      console.error('[EcoTrack] Grafik tren gagal dimuat:', error);
-      const box = cv.closest('.chart-h');
-      if (box) box.innerHTML = '<div class="empty"><i class="bi bi-bar-chart"></i><span>Grafik belum dapat dimuat. Muat ulang halaman atau periksa koneksi data.</span></div>';
-    }
-  }
-  renderTrend();
+  if (cv && window.Chart && D.years && D.years.length) {
+    Chart.defaults.font.family = "'Plus Jakarta Sans',system-ui,sans-serif"; Chart.defaults.color = '#64748B';
+    new Chart(cv, { type: 'bar',
+      data: { labels: D.years.map(y => y.tahun), datasets: [{ label: 'Timbulan (ton/tahun)', data: D.years.map(y => Math.round(y.tahunan)), backgroundColor: D.years.map((y, i) => i === D.years.length - 1 ? '#14532D' : '#A7F3D0'), borderRadius: 8, maxBarThickness: 56 }] },
+      options: { responsive: true, maintainAspectRatio: false, animation: UI.reduce ? false : { duration: 900, easing: 'easeOutQuart' },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => nf(c.parsed.y) + ' ton/tahun', afterLabel: c => D.years[c.dataIndex].n + ' kab/kota terdata' } } },
+        scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { callback: v => nf(v / 1000) + ' rb' } }, x: { grid: { display: false } } } } });
+  } else if (cv) cv.closest('.chart-h').innerHTML = '<div class="empty"><i class="bi bi-bar-chart"></i><span>Belum ada data untuk ditampilkan.</span></div>';
 
   /* --- peta mini choropleth --- */
   const el = $('#lcMap'); if (!el || !window.L) return;
