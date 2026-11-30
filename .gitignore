@@ -6,7 +6,8 @@
 
 # Dependencies
 node_modules/
-/vendor/
+vendor/
+
 # Cache dan hasil build
 .cache/
 .vercel/

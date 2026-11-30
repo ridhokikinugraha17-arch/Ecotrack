@@ -183,6 +183,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;min-height:0;accen
 .map-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:.4rem;vertical-align:-1px}
 .map-lbl{background:none!important;border:0!important;box-shadow:none!important;color:#0F172A;font:700 9.5px var(--font)!important;text-shadow:0 0 3px #fff,0 0 3px #fff}
 .map-lbl::before{display:none!important}
-.leaflet-container{font-family:var(--font);background:#e8efe9}
+/* Peta menjadi stacking context mandiri: pane & kontrol Leaflet (z-index 200–1000) terkurung di dalam peta dan tidak pernah menutupi navbar/sidebar/modal */
+.leaflet-container{font-family:var(--font);background:#e8efe9;isolation:isolate}
 .mk{width:18px;height:18px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.35)}
 .mk.sq{border-radius:5px}
