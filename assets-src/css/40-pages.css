@@ -154,3 +154,46 @@ tr.sel td{background:var(--tint-3)}.sel{color:var(--forest)}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
   .rv{opacity:1;transform:none}.hs:not(:first-child){display:none}.hero canvas.ptc,.nature i:not(:first-child){display:none}.hs.on{animation:none}
 }
+
+/* ===== Halaman Akun (masyarakat / admin / petugas) — satu sistem komponen ===== */
+.acc-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1.4rem;align-items:center;padding:1.4rem 1.5rem;margin-bottom:1rem}
+.acc-hero .ah-name{margin:0 0 .15rem;font-size:1.35rem;letter-spacing:-.02em}
+.acc-hero .ah-sub{color:var(--muted);font-size:.86rem;margin:0 0 .7rem;overflow-wrap:anywhere}
+.acc-hero .ah-tags{display:flex;flex-wrap:wrap;gap:.45rem}
+.acc-hero .ah-act{display:flex;flex-direction:column;gap:.5rem}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem 1.4rem;margin:1rem 0 0;padding-top:1rem;border-top:1px solid var(--surface-2)}
+.kv>div{min-width:0}.kv dt{font:700 .68rem/1.2 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:.25rem}
+.kv dd{margin:0;font-size:.9rem;color:var(--ink);font-weight:600;overflow-wrap:anywhere}.kv dd.nd{font-weight:500}
+.acc-hero .kv{grid-column:1/-1;margin-top:.2rem}
+.card-h .ch-ico{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--tint);color:var(--emerald);margin-right:.6rem;vertical-align:middle}
+.card-h h3{display:flex;align-items:center}
+.acc-form .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1rem}
+.acc-form .actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.4rem}
+.field input[readonly]{background:var(--surface-2);color:var(--muted);cursor:not-allowed}
+.field .lock{font-size:.72rem;color:var(--muted);margin-top:.3rem;display:flex;gap:.35rem;align-items:center}
+.perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem}
+.perm{display:flex;gap:.8rem;align-items:flex-start;padding:.9rem 1rem;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg);text-decoration:none;color:inherit;transition:border-color var(--t-fast),box-shadow var(--t-fast),transform var(--t-fast)}
+a.perm:hover{border-color:var(--mint-2);box-shadow:var(--sh-2);transform:translateY(-1px)}
+.perm .pi{flex:0 0 38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--forest);color:var(--lime);font-size:1.05rem}
+.perm b{display:block;font-size:.88rem;color:var(--ink)}.perm small{display:block;color:var(--muted);font-size:.76rem;line-height:1.4;margin-top:.15rem}
+.act-list{list-style:none;margin:0;padding:0}
+.act-list li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:.8rem;align-items:start;padding:.75rem 0;border-bottom:1px solid var(--surface-2)}.act-list li:last-child{border:0}
+.act-list .ai{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--tint);color:var(--emerald)}
+.act-list .at{font-size:.85rem;font-weight:600;color:var(--ink)}.act-list .ad{font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}.act-list time{font-size:.74rem;color:var(--muted);white-space:nowrap}
+.sess{display:flex;align-items:center;gap:.8rem;padding:.8rem .9rem;border-radius:var(--r-lg);background:var(--tint-3);border:1px solid var(--tint-2);margin-bottom:.8rem}
+.sess .si{flex:0 0 38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--forest);color:var(--lime)}
+.sess b{font-size:.86rem}.sess small{display:block;color:var(--muted);font-size:.74rem}
+.sess .badge{margin-left:auto}
+.acc-section-gap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gut)}.acc-section-gap>*{min-width:0}
+.mono-s{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
+@media (max-width:760px){
+  .acc-hero{grid-template-columns:1fr;justify-items:start;padding:1.1rem}.acc-hero .ah-act{flex-direction:row;flex-wrap:wrap;width:100%}
+  .acc-form .row2{grid-template-columns:1fr}.act-list li{grid-template-columns:34px minmax(0,1fr)}.act-list time{grid-column:2}
+  .perm-grid{grid-template-columns:1fr}.acc-hero .btn,.acc-form .actions .btn{min-height:44px}
+}
+.visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.kpi.t-ok{border-top:3px solid var(--ok)}.kpi.t-warn{border-top:3px solid var(--warn)}.kpi.t-info{border-top:3px solid var(--info)}
+#profil,#keamanan,#otorisasi{scroll-margin-top:84px}
+.eco-table td.nw{white-space:nowrap}
+@media (max-width:760px){body[data-page=akun] .eco-content .btn{min-height:44px}body[data-page=akun] .eco-content input:not([type=checkbox]){min-height:44px}}
+.acc-hero .kv{justify-self:stretch;width:100%}

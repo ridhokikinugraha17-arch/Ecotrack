@@ -4,7 +4,7 @@
 error_reporting(E_ALL&~E_DEPRECATED);ini_set('display_errors','0');
 ob_start(); /* SELALU buffer tersarang sendiri: output_buffering server (mis. chunk 4096) tidak boleh membocorkan header lebih awal */
 
-const ASSET_V='20261129c';
+const ASSET_V='20261130a';
 const STATUS=['Menunggu','Diverifikasi','Ditugaskan','Dalam Proses','Selesai','Ditolak'];
 /* Alur status yang diizinkan (admin). Petugas hanya boleh: Ditugaskan->Dalam Proses->Selesai. */
 const FLOW=['Menunggu'=>['Diverifikasi','Ditolak'],'Diverifikasi'=>['Ditugaskan','Ditolak'],'Ditugaskan'=>['Dalam Proses','Diverifikasi','Ditolak'],

@@ -18,7 +18,7 @@ open('/tmp/evil.jpg','wb').write(b'<?php echo "pwn"; ?>'); open('/tmp/fake.png',
 PY
 curl -s -m 5 -o /dev/null http://127.0.0.1:8080/api/health || { echo "Server dev :8080 belum hidup"; exit 2; }
 for t in smoke_auth_report.sh smoke_roles.sh smoke_admin_data.sh; do echo "== $t"; bash tests/$t | tee /tmp/out_$t.txt | grep -E "FAIL|HASIL"; grep -q " 0 gagal" /tmp/out_$t.txt || FAIL=1; done
-for t in pw_flows.py pw_extras.py; do echo "== $t"; python3 tests/$t | tee /tmp/out_$t.txt | grep -E "FAIL|HASIL"; grep -q " 0 gagal" /tmp/out_$t.txt || FAIL=1; done
+for t in pw_flows.py pw_extras.py pw_akun.py; do echo "== $t"; python3 tests/$t | tee /tmp/out_$t.txt | grep -E "FAIL|HASIL"; grep -q " 0 gagal" /tmp/out_$t.txt || FAIL=1; done
 echo "== pw_pages (responsif, tanpa error JS / aset gagal)"
 PUB="/,/dashboard,/sipsn,/analisis,/statistik,/peta,/banksampah,/banksampah/1,/lapor,/cek?tiket=ECO-DEMO-002,/login,/daftar,/lupa-sandi,/lingkungan,/tentang"
 for v in desktop tablet mobile; do python3 tests/pw_pages.py "$PUB" $v | tail -1 | sed "s/^/   publik $v: /"; done

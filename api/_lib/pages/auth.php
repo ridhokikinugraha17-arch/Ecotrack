@@ -121,35 +121,61 @@ function h_reset(){
 function h_logout(){if($u=user())audit('auth.logout','user',$u['id']);logout_user();redirect('/');}
 
 function h_account(){
- $u=need();$errs=[];
+ require_once __DIR__.'/account.php';
+ $u=need();$errs=[];$old=[];
+ /* ---- Pemrosesan POST: tidak diubah (CSRF, validasi server, hash sandi, audit) ---- */
  if(is_post()){chk();$act=inp('act',20);
-  if($act==='profile'){$n=inp('name',100);$ph=inp('phone',20);
+  if($act==='profile'){$n=inp('name',100);$ph=inp('phone',20);$old=['name'=>$n,'phone'=>$ph];
    if(mb_strlen($n)<3)$errs['name']='Nama minimal 3 karakter.';if($ph!==''&&!valid_phone($ph))$errs['phone']='Nomor telepon tidak valid.';
    if(!$errs){q('UPDATE users SET name=?,phone=? WHERE id=?',[$n,$ph?:null,$u['id']]);$_SESSION['u']['name']=$n;audit('account.profile','user',$u['id']);flash('success','Profil diperbarui.');redirect('/akun');}}
   if($act==='password'){$cur=(string)($_POST['cur']??'');$new=(string)($_POST['password']??'');$row=q('SELECT password FROM users WHERE id=?',[$u['id']])->fetch();
    if(!password_verify($cur,$row['password']))$errs['cur']='Kata sandi saat ini salah.';elseif($e=pw_ok($new))$errs['password']=$e;elseif($new!==(string)($_POST['password2']??''))$errs['password2']='Konfirmasi tidak sama.';
    if(!$errs){q('UPDATE users SET password=? WHERE id=?',[password_hash($new,PASSWORD_DEFAULT),$u['id']]);session_regenerate_id(true);audit('account.password','user',$u['id']);flash('success','Kata sandi berhasil diubah.');redirect('/akun');}}}
- $me=q('SELECT name,email,phone,role,created_at,last_login_at FROM users WHERE id=?',[$u['id']])->fetch();
- $mine=q('SELECT r.id,r.ticket,r.title,r.status,r.created_at,l.kabupaten FROM reports r LEFT JOIN locations l ON l.id=r.location_id WHERE r.user_id=? ORDER BY r.id DESC LIMIT 20',[$u['id']])->fetchAll();
- page_start('Akun Saya',['active'=>'','page'=>'akun','h1'=>'Akun saya','sub'=>'Kelola profil, keamanan akun, dan pantau laporan Anda.']);?>
- <div class="split">
-  <div class="grid">
-   <section class="card-eco p-card"><div class="card-h"><h3>Laporan saya</h3><a href="/lapor">+ Buat laporan</a></div>
-    <?php if(!$mine):?><div class="empty"><i class="bi bi-inbox"></i><span>Belum ada laporan yang tertaut ke akun ini.</span><a class="btn btn-eco btn-sm" href="/lapor">Buat laporan pertama</a></div>
-    <?php else:?><div class="table-responsive"><table class="eco-table"><thead><tr><th>Tiket</th><th>Judul</th><th>Wilayah</th><th>Status</th><th>Dikirim</th></tr></thead><tbody>
-     <?php foreach($mine as $r):?><tr><td><a class="mono fw-bold" href="/cek?tiket=<?=e($r['ticket'])?>"><?=e($r['ticket'])?></a></td><td><?=e($r['title'])?></td><td><?=e($r['kabupaten'])?></td><td><?=badge($r['status'])?></td><td class="text-muted"><?=e(dt($r['created_at'],false))?></td></tr><?php endforeach?></tbody></table></div><?php endif?></section>
-  </div>
-  <div class="grid">
-   <section class="card-eco p-card"><div class="card-h"><h3>Profil</h3><span class="tag"><?=e(strtoupper($me['role']))?></span></div>
-    <form method="post"><?=csrf_field()?><input type="hidden" name="act" value="profile">
-     <div class="field"><label>Email</label><input value="<?=e($me['email'])?>" readonly></div>
-     <div class="field"><label for="name">Nama</label><input id="name" name="name" required maxlength="100" value="<?=e($me['name'])?>"><?=field_err($errs,'name')?></div>
-     <div class="field"><label for="phone">Telepon</label><input id="phone" name="phone" type="tel" maxlength="20" value="<?=e($me['phone']??'')?>"><?=field_err($errs,'phone')?></div>
-     <p class="help">Terdaftar sejak <?=e(dt($me['created_at'],false))?><?=$me['last_login_at']?' · masuk terakhir '.e(dt($me['last_login_at'])):''?></p>
-     <button class="btn btn-eco" type="submit">Simpan profil</button></form></section>
-   <section class="card-eco p-card"><div class="card-h"><h3>Ubah kata sandi</h3></div>
-    <form method="post"><?=csrf_field()?><input type="hidden" name="act" value="password">
-     <?php pw_field('cur','Kata sandi saat ini');echo field_err($errs,'cur');pw_field('password','Kata sandi baru','new-password',true);echo field_err($errs,'password');pw_field('password2','Ulangi kata sandi baru','new-password');echo field_err($errs,'password2')?>
-     <button class="btn btn-outline-success" type="submit">Ubah kata sandi</button></form></section>
-  </div></div>
- <?php page_end();}
+ /* ---- Data tampilan: selalu dari database, berdasarkan peran di sesi server ---- */
+ $me=acc_me((int)$u['id']);$role=$me['role'];$uid=(int)$me['id'];
+ $status=(int)$me['is_active']?'<span class="badge st-aktif">Akun aktif</span>':'<span class="badge st-nonaktif">Nonaktif</span>';
+ $nd=fn($v)=>$v?:'Belum diisi';
+ $joined=dt($me['created_at'],false);$last=$me['last_login_at']?dt($me['last_login_at']):'—';
+
+ if($role==='admin'){
+  $o=['h1'=>'Akun Saya — Administrator DLH Provinsi Lampung','sub'=>'Kelola identitas administrator, otorisasi sistem, keamanan akun, dan aktivitas administrasi EcoTrack Lampung.',
+   'crumbs'=>[['Beranda','/'],['Panel Administrator','/admin'],['Akun Saya',null]],'meta'=>role_pill('admin').$status.'<span class="pill"><i class="bi bi-clock-history"></i> Masuk terakhir: '.e($last).'</span>',
+   'actions'=>'<div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-success" href="/admin/audit"><i class="bi bi-journal-text"></i> Lihat Semua Aktivitas</a></div>'];
+ }elseif($role==='petugas'){
+  $off=my_officer($u);
+  $o=['h1'=>'Akun Saya — Petugas Lapangan','sub'=>'Kelola identitas petugas, informasi penugasan, aktivitas operasional, dan keamanan akun.',
+   'crumbs'=>[['Beranda','/'],['Panel Petugas Lapangan','/petugas'],['Akun Saya',null]],'meta'=>role_pill('petugas').$status.($off&&$off['area']?'<span class="pill"><i class="bi bi-geo-alt-fill"></i> Wilayah kerja: '.e($off['area']).'</span>':'').($off?'<span class="pill"><i class="bi bi-person-badge"></i> ID petugas #'.(int)$off['id'].'</span>':''),
+   'actions'=>'<div class="d-flex gap-2 flex-wrap"><a class="btn btn-eco" href="/petugas"><i class="bi bi-clipboard2-check"></i> Tugas saya</a></div>'];
+ }else{
+  $o=['h1'=>'Akun Saya','sub'=>'Kelola informasi profil, keamanan akun, dan pantau notifikasi serta laporan lingkungan Anda.',
+   'crumbs'=>[['Beranda','/'],['Akun Saya','/akun'],['Pengaturan Akun',null]],'meta'=>role_pill('masyarakat').$status,
+   'actions'=>'<a class="btn btn-eco" href="/lapor"><i class="bi bi-megaphone-fill"></i> Buat laporan baru</a>'];
+ }
+ page_start('Akun Saya',$o+['active'=>'akun','page'=>'akun','js'=>['auth.js']]); /* auth.js: tampil/sembunyi sandi + indikator kekuatan */
+
+ /* ---------- Masyarakat ---------- */
+ if($role==='masyarakat'){$st=acc_report_stats($uid);
+  acc_hero($me,'',[['Nomor telepon',$nd($me['phone']),!$me['phone']],['Terdaftar sejak',$joined,false],['Masuk terakhir',$last,false]],'<a class="btn btn-outline-success" href="#profil"><i class="bi bi-pencil-square"></i> Ubah profil</a>');?>
+  <div class="kpi-row k4"><?=kpi('Total laporan',$st['total'],'semua laporan Anda')?><?=kpi('Menunggu',$st['wait'],'belum diverifikasi','warn')?><?=kpi('Diproses',$st['proc'],'diverifikasi / ditangani','info')?><?=kpi('Selesai',$st['done'],'sudah ditangani','ok')?></div>
+  <div class="split s14"><div class="acc-section-gap"><?php acc_reports($uid);acc_notifs($uid)?></div>
+   <div class="acc-section-gap"><?php acc_profile_form($me,$errs,$old);acc_password_form($errs);acc_sessions($me)?></div></div>
+ <?php }
+ /* ---------- Administrator ---------- */
+ elseif($role==='admin'){
+  $n_users=(int)q('SELECT COUNT(*) FROM users')->fetchColumn();$n_off=(int)q('SELECT COUNT(*) FROM officers o JOIN users x ON x.id=o.user_id WHERE x.is_active=1')->fetchColumn();
+  $n_wait=(int)q("SELECT COUNT(*) FROM reports WHERE status='Menunggu'")->fetchColumn();$imp=q('SELECT imported_at,version FROM sipsn_imports ORDER BY id DESC LIMIT 1')->fetch();
+  acc_hero($me,'',[['Nomor telepon',$nd($me['phone']),!$me['phone']],['Bergabung sejak',$joined,false],['Masuk terakhir',$last,false],['Peran',role_label('admin'),false]],'<a class="btn btn-outline-success" href="#profil"><i class="bi bi-pencil-square"></i> Perbarui Profil</a>');?>
+  <div class="kpi-row k4"><?=kpi('Pengguna terdaftar',number_format($n_users,0,',','.'),'seluruh peran')?><?=kpi('Petugas aktif',number_format($n_off,0,',','.'),'akun petugas lapangan','ok')?><?=kpi('Laporan menunggu',number_format($n_wait,0,',','.'),'perlu verifikasi',$n_wait?'warn':'')?><?=kpi('Impor SIPSN terakhir',$imp?dt($imp['imported_at'],false):'—',$imp?'versi dataset '.($imp['version']??'—'):'belum ada impor','info')?></div>
+  <div class="acc-section-gap"><?php acc_admin_perms()?>
+   <div class="split s14"><div class="acc-section-gap"><?php acc_activity($uid,'Aktivitas administrator',8,true);acc_admin_sipsn()?></div>
+    <div class="acc-section-gap"><?php acc_profile_form($me,$errs,$old);acc_password_form($errs);acc_sessions($me)?></div></div></div>
+ <?php }
+ /* ---------- Petugas lapangan ---------- */
+ else{$all=q(TASK_SQL.' ORDER BY ra.assigned_at DESC',[$uid])->fetchAll(); /* hanya tugas milik petugas ini */
+  $new=count(array_filter($all,fn($r)=>$r['status']==='Ditugaskan'));$run=count(array_filter($all,fn($r)=>$r['status']==='Dalam Proses'));$done=count(array_filter($all,fn($r)=>$r['status']==='Selesai'));
+  acc_hero($me,'',[['Nomor telepon',$nd($me['phone']),!$me['phone']],['Wilayah kerja',$off&&$off['area']?$off['area']:'Belum ditetapkan',!($off&&$off['area'])],['Terdaftar sejak',$joined,false],['Masuk terakhir',$last,false]],'<a class="btn btn-outline-success" href="#profil"><i class="bi bi-pencil-square"></i> Perbarui Profil</a>');?>
+  <div class="kpi-row k4"><?=kpi('Total tugas',count($all),'laporan yang ditugaskan')?><?=kpi('Tugas baru',$new,'belum dimulai',$new?'warn':'')?><?=kpi('Sedang dikerjakan',$run,'dalam proses','info')?><?=kpi('Tugas selesai',$done,'sudah diselesaikan','ok')?></div>
+  <div class="split s14"><div class="acc-section-gap"><?php acc_tasks(array_slice($all,0,6));acc_activity($uid,'Riwayat aktivitas operasional',8)?></div>
+   <div class="acc-section-gap"><?php acc_profile_form($me,$errs,$old,[['Wilayah kerja',$off&&$off['area']?$off['area']:'Belum ditetapkan','Ditetapkan oleh administrator.']]);acc_password_form($errs);acc_sessions($me)?></div></div>
+ <?php }
+ page_end();}

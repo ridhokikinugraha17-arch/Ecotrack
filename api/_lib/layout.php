@@ -29,12 +29,13 @@ function nav_groups(?array $u):array{
  ['Layanan Masyarakat',[['lapor','/lapor','Laporkan Masalah','bi-megaphone-fill'],['cek','/cek','Cek Status Laporan','bi-search'],['bank','/banksampah','Bank Sampah','bi-recycle'],['info','/lingkungan','Informasi Lingkungan','bi-tree-fill']]]];
  if($u&&$u['role']==='admin')array_unshift($g,['Administrasi',[['a-home','/admin','Ringkasan Admin','bi-speedometer2'],['a-lap','/admin/laporan','Monitoring Laporan','bi-clipboard2-pulse-fill'],['a-bank','/admin/banksampah','Kelola Bank Sampah','bi-shop'],['a-fas','/admin/fasilitas','Fasilitas & Komposisi','bi-buildings-fill'],['a-sipsn','/admin/sipsn','Manajemen SIPSN','bi-database-fill-gear'],['a-user','/admin/pengguna','Pengguna','bi-people-fill'],['a-audit','/admin/audit','Audit Log','bi-shield-check']]]);
  if($u&&$u['role']==='petugas')array_unshift($g,['Petugas Lapangan',[['p-home','/petugas','Tugas Saya','bi-clipboard2-check-fill']]]);
+ if($u){$acc=['Akun',[['akun','/akun','Akun Saya','bi-person-circle']]];if($u['role']==='masyarakat')array_unshift($g,$acc);else array_splice($g,1,0,[$acc]);}
  return $g;}
 
 function field_err(array $errs,string $k){return isset($errs[$k])?'<div class="field-err">'.e($errs[$k]).'</div>':'';}
 function js(string $code){$GLOBALS['_js'][]=$code;}
 function page_start(string $title,array $o=[]){
- $o+=['shell'=>'app','active'=>'','page'=>'','libs'=>[],'js'=>[],'desc'=>'EcoTrack Lampung — platform pemantauan sampah dan lingkungan Provinsi Lampung berbasis data SIPSN, peta spasial, dan pelaporan masyarakat.','h1'=>'','sub'=>'','filters'=>false,'solid'=>false,'nature'=>false,'bodyclass'=>'','actions'=>''];
+ $o+=['shell'=>'app','active'=>'','page'=>'','libs'=>[],'js'=>[],'desc'=>'EcoTrack Lampung — platform pemantauan sampah dan lingkungan Provinsi Lampung berbasis data SIPSN, peta spasial, dan pelaporan masyarakat.','h1'=>'','sub'=>'','filters'=>false,'solid'=>false,'nature'=>false,'bodyclass'=>'','actions'=>'','crumbs'=>null,'meta'=>''];
  $GLOBALS['_o']=$o;$GLOBALS['_js']=[];secure_headers();header('Content-Type: text/html; charset=utf-8');if(preg_match('#^/(admin|petugas|akun|login|daftar|lupa-sandi|reset-sandi)#',req_path()))header('X-Robots-Tag: noindex, nofollow');header('Cache-Control: private, no-cache');
  $u=user();$GLOBALS['_u']=$u;$v=ASSET_V;$sh=$o['shell'];
  $cls=trim(($sh==='app'?'eco-app ':'').(in_array($sh,['pub','data'],true)?'pub ':'').($sh==='data'?'data-pg ':'').($o['nature']?'has-nature ':'').$o['bodyclass']);
@@ -59,11 +60,22 @@ function page_start(string $title,array $o=[]){
 /* Token CSRF untuk fetch(); hanya bila sesi sudah ada, agar halaman anonim tidak memaksa cookie */
 function csrf_safe():string{if(session_status()===PHP_SESSION_ACTIVE||isset($_COOKIE[session_name()])){try{return csrf();}catch(Throwable $x){}}return '';}
 
+/* ---- Komponen bersama panel (dipakai ketiga peran) ---- */
+function role_label(string $r):string{return ['admin'=>'Administrator','petugas'=>'Petugas Lapangan','masyarakat'=>'Masyarakat'][$r]??ucfirst($r);}
+function panel_label(string $r):string{return ['admin'=>'Panel Administrator','petugas'=>'Panel Petugas Lapangan','masyarakat'=>'Panel Masyarakat'][$r]??'Panel';}
+function initials(string $n):string{$p=preg_split('/\s+/',trim($n))?:[];$a=mb_strtoupper(mb_substr($p[0]??'?',0,1));$b=count($p)>1?mb_strtoupper(mb_substr(end($p),0,1)):'';return $a.$b;}
+function avatar_html(string $name,string $size=''):string{return '<span class="avatar'.($size?' avatar-'.$size:'').'" aria-hidden="true">'.e(initials($name)).'</span>';}
+function crumbs_html(array $c):string{
+ if(!$c)return '';$h='<nav class="crumbs" aria-label="Breadcrumb"><ol>';$n=count($c);
+ foreach($c as $i=>[$l,$u]){$h.='<li'.($i===$n-1?' aria-current="page"':'').'>'.($u&&$i<$n-1?'<a href="'.e($u).'">'.e($l).'</a>':'<span>'.e($l).'</span>').'</li>';}
+ return $h.'</ol></nav>';}
+function role_pill(string $r):string{return '<span class="role-pill role-'.e($r).'">'.icon(['admin'=>'bi-shield-lock-fill','petugas'=>'bi-person-badge-fill','masyarakat'=>'bi-people-fill'][$r]??'bi-person-fill').' '.e(role_label($r)).'</span>';}
+
 function user_menu(?array $u,bool $dark=false):string{
  if(!$u)return '<a class="btn btn-glass btn-sm hide-m" href="/login">Masuk</a>';
- $ini=e(mb_strtoupper(mb_substr($u['name'],0,1)));
- return '<div class="pn-user" data-menu><button class="top-user btn-ghost" type="button" data-menu-btn aria-haspopup="true" aria-expanded="false" style="border:0;background:none;cursor:pointer"><span class="avatar">'.$ini.'</span><span class="lh-sm text-start"><b style="font-size:.82rem;color:inherit;display:block">'.e(mb_strimwidth($u['name'],0,22,'…')).'</b><small style="font-size:.68rem;opacity:.7;text-transform:capitalize">'.e($u['role']).'</small></span></button>'
- .'<div class="menu" role="menu"><a href="'.e(home_for($u['role'])).'">'.icon('bi-speedometer2').' Panel saya</a><a href="/akun">'.icon('bi-person-gear').' Pengaturan akun</a><hr><a href="/logout" data-logout>'.icon('bi-box-arrow-right').' Keluar</a></div></div>';}
+ $home=home_for($u['role']);
+ return '<div class="pn-user" data-menu><button class="top-user btn-ghost" type="button" data-menu-btn aria-haspopup="true" aria-expanded="false" style="border:0;background:none;cursor:pointer">'.avatar_html($u['name']).'<span class="lh-sm text-start"><b style="font-size:.82rem;color:inherit;display:block">'.e(mb_strimwidth($u['name'],0,22,'…')).'</b><small style="font-size:.68rem;opacity:.75">'.e(role_label($u['role'])).'</small></span></button>'
+ .'<div class="menu" role="menu">'.($home!=='/akun'?'<a href="'.e($home).'">'.icon('bi-speedometer2').' Panel saya</a>':'').'<a href="/akun">'.icon('bi-person-gear').' Akun saya</a><hr><a href="/logout" data-logout>'.icon('bi-box-arrow-right').' Keluar</a></div></div>';}
 
 /* Lonceng notifikasi (dipakai navbar global untuk pengguna yang sudah masuk) */
 function notif_bell():string{
@@ -108,28 +120,32 @@ function pub_footer(){?>
   <div class="pf-copy"><span>© <?=date('Y')?> EcoTrack Lampung. Seluruh angka bersumber dari basis data; ilustrasi foto bersifat dekoratif.</span><span>Data timbulan: SIPSN KLHK · Peta: Kemendagri &amp; OpenStreetMap</span></div></footer>
 <?php }
 
-function app_open(?array $u,array $o){?>
+function app_open(?array $u,array $o){
+ /* Breadcrumb otomatis: Beranda / <Panel peran> / <halaman>, kecuali halaman menentukan sendiri ($o['crumbs']) */
+ $c=$o['crumbs'];
+ if($c===null&&$u&&$o['h1']){$home=in_array($o['active'],['a-home','p-home'],true);$c=[['Beranda','/'],[panel_label($u['role']),$home?null:home_for($u['role'])]];if(!$home)$c[]=[$o['h1'],null];}?>
 <div class="eco-overlay" id="ecoOverlay"></div>
 <aside class="eco-side" id="ecoSide" aria-label="Navigasi samping">
  <a class="brand" href="/"><span class="logo"><?=logo_svg(34)?></span><span class="brand-text"><b>EcoTrack Lampung</b><small>Platform Data Lingkungan</small></span></a>
  <nav class="side-nav"><?php foreach(nav_groups($u) as [$gl,$items]):?><div class="nav-label"><?=e($gl)?></div><?php foreach($items as [$k,$h,$l,$ic]):?><a class="nav-i<?=$o['active']===$k?' on':''?>" href="<?=$h?>" data-keep-skip<?=$o['active']===$k?' aria-current="page"':''?> title="<?=e($l)?>"><?=icon($ic)?><span><?=e($l)?></span></a><?php endforeach;endforeach?></nav>
- <div class="side-card"><i class="bi bi-database-check sc-ico"></i><b>Sumber data resmi</b><small>SIPSN – Kementerian Lingkungan Hidup. Angka ditampilkan apa adanya dari basis data.</small></div>
+ <?php if($u):?><a class="side-user" href="/akun" title="Akun saya"><?=avatar_html($u['name'])?><span class="su-t"><b><?=e(mb_strimwidth($u['name'],0,24,'…'))?></b><small><?=e(role_label($u['role']))?></small></span></a><?php endif?>
  <div class="side-foot"><span>© <?=date('Y')?> EcoTrack</span><button class="collapse-btn" id="ecoCollapse" type="button" aria-label="Ciutkan sidebar"><i class="bi bi-chevron-double-left"></i></button></div>
 </aside>
 <div class="eco-main">
  <header class="eco-top">
   <button class="icon-btn d-lg-none" id="ecoBurger" type="button" aria-label="Buka menu"><i class="bi bi-list"></i></button>
-  <form class="top-search" id="ecoSearch" role="search"><i class="bi bi-search"></i><input id="ecoQ" type="search" placeholder="Cari kabupaten/kota…" aria-label="Cari kabupaten/kota" maxlength="60" autocomplete="off"></form>
-  <span class="src-chip d-none d-md-inline-flex"><i class="bi bi-patch-check-fill"></i> SIPSN KLHK</span>
+  <span class="top-ctx"><?=$u?e(panel_label($u['role'])):'EcoTrack Lampung'?></span>
+  <span class="src-chip d-none d-md-inline-flex"><i class="bi bi-patch-check-fill"></i> Sumber data: SIPSN KLHK</span>
   <div class="top-actions">
-   <?php if($u):?><div class="pn-user" data-menu style="position:relative"><button class="icon-btn" type="button" data-menu-btn data-notif aria-label="Notifikasi" aria-expanded="false"><i class="bi bi-bell"></i><span class="dot" hidden>0</span></button><div class="menu" style="min-width:320px" role="menu"><div class="notif-list" data-notif-list><div class="empty">Memuat…</div></div><hr><button type="button" data-notif-read><?=icon('bi-check2-all')?> Tandai semua dibaca</button></div></div><?=user_menu($u)?>
+   <?php if($u):?><?=notif_bell()?><?=user_menu($u)?>
    <?php else:?><a class="btn btn-outline-success btn-sm" href="/login">Masuk</a><a class="btn btn-eco btn-sm d-none d-md-inline-flex" href="/lapor">Buat Laporan</a><?php endif?>
   </div>
  </header>
  <?php if($o['nature'])echo '<div class="nature" aria-hidden="true"><i data-bg="/assets/img/hutan.webp"></i><i data-bg="/assets/img/jalur-hutan.webp"></i><i data-bg="/assets/img/mangrove.webp"></i></div>'?>
  <main class="eco-content" id="main">
  <?php foreach(flashes() as [$t,$m]):?><div class="alert alert-<?=e($t)?>" role="alert"><i class="bi bi-<?=$t==='success'?'check-circle-fill':($t==='danger'?'exclamation-octagon-fill':'info-circle-fill')?>"></i><div><?=e($m)?></div></div><?php endforeach?>
- <?php if($o['h1']):?><div class="page-head"><div class="ph-row"><div><h1><?=e($o['h1'])?></h1><?php if($o['sub']):?><p><?=e($o['sub'])?></p><?php endif?></div><?=$o['actions']?></div></div><?php endif?>
+ <?=crumbs_html($c?:[])?>
+ <?php if($o['h1']):?><div class="page-head"><div class="ph-row"><div><h1><?=e($o['h1'])?></h1><?php if($o['sub']):?><p><?=e($o['sub'])?></p><?php endif?><?=$o['meta']?'<div class="ph-meta">'.$o['meta'].'</div>':''?></div><?=$o['actions']?></div></div><?php endif?>
  <div id="ecoNotice" role="status" aria-live="polite"></div>
 <?php if($o['filters'])filter_bar();
 }
