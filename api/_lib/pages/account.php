@@ -34,7 +34,6 @@ function acc_report_stats(int $uid):array{
  return $r;}
 
 /* ---- Kartu bersama ---- */
-function kpi(string $label,$val,string $sub,string $tone=''):string{return '<div class="kpi'.($tone?' t-'.$tone:'').'"><div class="l">'.e($label).'</div><div class="v">'.e((string)$val).'</div><div class="s">'.e($sub).'</div></div>';}
 
 /* Kartu ringkasan profil (avatar, identitas, atribut) */
 function acc_hero(array $me,string $tagsHtml,array $kv,string $actHtml=''):void{?>
@@ -111,7 +110,7 @@ function acc_reports(int $uid):void{
 
 /* ---- Admin: modul yang dapat diakses (diambil dari menu admin yang nyata & dijaga need(['admin']) di tiap rute) ---- */
 function acc_admin_perms():void{
- $desc=['a-home'=>'Ringkasan statistik sistem dan antrean kerja.','a-lap'=>'Verifikasi, penugasan petugas, dan pembaruan status laporan.','a-bank'=>'Tambah, ubah, dan hapus direktori bank sampah.','a-fas'=>'Kelola fasilitas pengelolaan dan komposisi sampah.','a-sipsn'=>'Pratinjau, impor, dan rollback dataset SIPSN.','a-user'=>'Kelola akun, peran, dan tautan reset kata sandi.','a-audit'=>'Jejak aktivitas sistem dan ekspor CSV.'];
+ $desc=['a-home'=>'Ringkasan statistik sistem dan antrean kerja.','a-lap'=>'Verifikasi, penugasan petugas, dan pembaruan status laporan.','a-bank'=>'Tambah, ubah, dan hapus direktori bank sampah.','a-fas'=>'Kelola fasilitas pengelolaan dan komposisi sampah.','a-sipsn'=>'Pratinjau, impor, dan rollback dataset SIPSN.','a-dq'=>'Pemeriksaan otomatis konsistensi, duplikasi, dan cakupan data SIPSN.','a-user'=>'Kelola akun, peran, dan tautan reset kata sandi.','a-audit'=>'Jejak aktivitas sistem dan ekspor CSV.'];
  $items=[];foreach(nav_groups(['role'=>'admin']) as [$gl,$its])if($gl==='Administrasi')$items=$its;?>
  <section class="card-eco p-card" id="otorisasi"><div class="card-h"><h3><span class="ch-ico"><i class="bi bi-shield-check"></i></span>Hak akses &amp; otorisasi</h3><span class="pill"><i class="bi bi-info-circle"></i> Hanya informasi</span></div>
   <p class="text-muted" style="font-size:.84rem;margin:-.2rem 0 1rem">Modul berikut dapat diakses oleh peran Administrator. Hak akses ditentukan di server dan tidak dapat diubah dari halaman ini.</p>

@@ -53,7 +53,7 @@ with sync_playwright() as p:
     w0=pg.evaluate("getComputedStyle(document.querySelector('[data-pw-meter=password]')).width"); pg.fill('#password','Abcdef123!xyz'); pg.wait_for_timeout(250)
     w1=pg.evaluate("getComputedStyle(document.querySelector('[data-pw-meter=password]')).width"); T('indikator kekuatan sandi berubah saat mengetik',w0!=w1,f'{w0}->{w1}')
     # akses silang
-    for path in ['/admin','/admin/audit','/admin/pengguna','/petugas']:
+    for path in ['/admin','/admin/audit','/admin/pengguna','/admin/kualitas-data','/petugas']:
         r=c.request.get(B+path,max_redirects=0); T(f'masyarakat dilarang {path}',r.status in (302,303,403,404) and r.status!=200,str(r.status))
     # ---- PETUGAS
     print('PETUGAS'); c2=b.new_context(); pg=login(c2,'petugas@ecotrack.test'); pg.goto(B+'/akun',wait_until='networkidle')
@@ -73,9 +73,11 @@ with sync_playwright() as p:
     T('judul admin',pg.inner_text('h1')=='Akun Saya — Administrator DLH Provinsi Lampung')
     links=pg.eval_on_selector_all('#otorisasi a.perm','e=>e.map(x=>x.getAttribute("href"))')
     codes=[c3.request.get(B+l).status for l in links]
-    T(f'{len(links)} modul hak akses: semua tautan 200',len(links)==7 and all(x==200 for x in codes),str(codes))
+    T(f'{len(links)} modul hak akses: semua tautan 200',len(links)==8 and all(x==200 for x in codes),str(codes))
     T('tombol Lihat Semua Aktivitas → /admin/audit',pg.get_attribute('a[href="/admin/audit"]','href')=='/admin/audit' and c3.request.get(B+'/admin/audit').status==200)
     nu=sql("SELECT COUNT(*) FROM users"); T(f'KPI pengguna = DB ({nu})',pg.inner_text('.kpi-row .kpi:nth-child(1) .v').strip()==nu)
     T('tidak ada token/rahasia di halaman admin',not re.search(r'(secret|token=|api[_-]?key|DB_PASS)',pg.content(),re.I))
+    pg.goto(B+'/admin/kualitas-data',wait_until='networkidle'); T('halaman Kualitas Data tampil untuk admin (8 pemeriksaan)',pg.inner_text('h1').startswith('Kualitas data')and pg.eval_on_selector_all('section.dq','e=>e.length')==8)
+    T('Kualitas Data: data demo tanpa galat',pg.query_selector('section.dq-err') is None)
     print(f'\nHASIL: {ok} lulus, {bad} gagal'); b.close()
     sql("UPDATE users SET name='Warga Demo',phone=NULL WHERE email='warga@ecotrack.test'")

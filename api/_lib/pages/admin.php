@@ -5,6 +5,8 @@ require_once __DIR__.'/api.php';
 require_once __DIR__.'/bank.php';
 
 function adm(string $title,string $active,array $o=[]){page_start($title,$o+['active'=>$active,'page'=>'admin']);}
+/* Peringatan data: tampil di Ringkasan Admin bila pemeriksaan kualitas data menemukan galat */
+function dq_alert(){require_once __DIR__.'/../dataquality.php';try{$S=dq_run()['summary'];}catch(Throwable $e){return;}if($S['err'])echo '<div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-octagon-fill"></i><div><b>Data timbulan SIPSN memiliki '.$S['err'].' pemeriksaan bergalat.</b> Angka di dashboard dapat menyesatkan. <a href="/admin/kualitas-data">Lihat detail kualitas data</a>.</div></div>';}
 function schema_warn(){if(schema_version()<SCHEMA_REQUIRED)echo '<div class="alert alert-warning"><i class="bi bi-exclamation-triangle-fill"></i><div><b>Migrasi database belum lengkap.</b> Jalankan <code>php tools/migrate.php</code> agar fitur baru berfungsi penuh.</div></div>';}
 
 function h_admin_home(){
@@ -16,7 +18,7 @@ function h_admin_home(){
  $log=q('SELECT user_name,role,action,entity,entity_id,detail,created_at FROM audit_log ORDER BY id DESC LIMIT 8')->fetchAll();
  $pts=q("SELECT r.id,r.ticket,r.title,r.status,l.lat,l.lng,l.kabupaten FROM reports r JOIN locations l ON l.id=r.location_id WHERE l.lat IS NOT NULL AND r.status NOT IN ('Selesai','Ditolak') ORDER BY r.id DESC LIMIT 100")->fetchAll();
  $data=['status'=>['Menunggu'=>(int)$k['w'],'Diverifikasi'=>(int)$k['v'],'Ditugaskan'=>(int)$k['t'],'Dalam Proses'=>(int)$k['p'],'Selesai'=>(int)$k['s'],'Ditolak'=>(int)$k['x']],'bulan'=>$mon,'pts'=>$pts];
- adm('Ringkasan Admin','a-home',['libs'=>['chart','leaflet'],'js'=>['mapkit.js','admin.js'],'h1'=>'Pusat kendali data & laporan','sub'=>'Selamat datang, '.$u['name'].'. Pantau laporan masyarakat, kelola data, dan telusuri aktivitas sistem.']);schema_warn();?>
+ adm('Ringkasan Admin','a-home',['libs'=>['chart','leaflet'],'js'=>['mapkit.js','admin.js'],'h1'=>'Pusat kendali data & laporan','sub'=>'Selamat datang, '.$u['name'].'. Pantau laporan masyarakat, kelola data, dan telusuri aktivitas sistem.']);schema_warn();dq_alert();?>
  <div class="kpi-row"><div class="kpi"><div class="l">Total laporan</div><div class="v"><?=nf($k['total'])?></div><div class="s">seluruh status</div></div>
   <div class="kpi<?=$k['w']?' hot':''?>"><div class="l">Menunggu verifikasi</div><div class="v"><?=nf($k['w'])?></div><div class="s"><?=nf($k['hot'])?> urgensi tinggi aktif</div></div>
   <div class="kpi"><div class="l">Diverifikasi/Ditugaskan</div><div class="v"><?=nf($k['v']+$k['t'])?></div><div class="s">menunggu penanganan</div></div>

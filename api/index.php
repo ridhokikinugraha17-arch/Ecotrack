@@ -18,7 +18,7 @@ const ROUTES=[
  ['/login','auth','h_login',['GET','POST']],['/daftar','auth','h_register',['GET','POST']],['/lupa-sandi','auth','h_forgot',['GET','POST']],['/reset-sandi','auth','h_reset',['GET','POST']],['/logout','auth','h_logout',['GET','POST']],['/akun','auth','h_account',['GET','POST']],
  ['/admin','admin','h_admin_home'],['/admin/laporan','admin','h_admin_reports'],['/admin/laporan/(\d+)','admin','h_admin_report',['GET','POST']],
  ['/admin/banksampah','admin_data','h_admin_banks',['GET','POST']],['/admin/banksampah/(baru|\d+)','admin_data','h_admin_bank_form',['GET','POST']],
- ['/admin/fasilitas','admin_data','h_admin_facilities',['GET','POST']],['/admin/sipsn','sipsn_admin','h_admin_sipsn',['GET','POST']],
+ ['/admin/fasilitas','admin_data','h_admin_facilities',['GET','POST']],['/admin/sipsn','sipsn_admin','h_admin_sipsn',['GET','POST']],['/admin/kualitas-data','sipsn_admin','h_admin_dq'],
  ['/admin/pengguna','admin','h_admin_users',['GET','POST']],['/admin/audit','admin','h_admin_audit'],
  ['/petugas','petugas','h_petugas_home'],['/petugas/tugas/(\d+)','petugas','h_petugas_task',['GET','POST']],
  ['/api/notifikasi','api','h_api_notif',['GET','POST']],['/api/peta/laporan','api','h_api_map_reports'],['/api/banksampah','api','h_api_banks'],['/api/fasilitas','api','h_api_facilities'],

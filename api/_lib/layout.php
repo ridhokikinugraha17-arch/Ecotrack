@@ -27,7 +27,7 @@ function data_subnav(string $active):string{
 function nav_groups(?array $u):array{
  $g=[['Data & Analitik',[['dash','/dashboard','Dashboard','bi-grid-1x2-fill'],['data','/sipsn','Data Timbulan Sampah','bi-table'],['peta','/peta','Peta Persebaran','bi-map-fill'],['analisis','/analisis','Analisis Data','bi-graph-up-arrow'],['stat','/statistik','Statistik Tahunan','bi-bar-chart-line-fill']]],
  ['Layanan Masyarakat',[['lapor','/lapor','Laporkan Masalah','bi-megaphone-fill'],['cek','/cek','Cek Status Laporan','bi-search'],['bank','/banksampah','Bank Sampah','bi-recycle'],['info','/lingkungan','Informasi Lingkungan','bi-tree-fill']]]];
- if($u&&$u['role']==='admin')array_unshift($g,['Administrasi',[['a-home','/admin','Ringkasan Admin','bi-speedometer2'],['a-lap','/admin/laporan','Monitoring Laporan','bi-clipboard2-pulse-fill'],['a-bank','/admin/banksampah','Kelola Bank Sampah','bi-shop'],['a-fas','/admin/fasilitas','Fasilitas & Komposisi','bi-buildings-fill'],['a-sipsn','/admin/sipsn','Manajemen SIPSN','bi-database-fill-gear'],['a-user','/admin/pengguna','Pengguna','bi-people-fill'],['a-audit','/admin/audit','Audit Log','bi-shield-check']]]);
+ if($u&&$u['role']==='admin')array_unshift($g,['Administrasi',[['a-home','/admin','Ringkasan Admin','bi-speedometer2'],['a-lap','/admin/laporan','Monitoring Laporan','bi-clipboard2-pulse-fill'],['a-bank','/admin/banksampah','Kelola Bank Sampah','bi-shop'],['a-fas','/admin/fasilitas','Fasilitas & Komposisi','bi-buildings-fill'],['a-sipsn','/admin/sipsn','Manajemen SIPSN','bi-database-fill-gear'],['a-dq','/admin/kualitas-data','Kualitas Data','bi-patch-check-fill'],['a-user','/admin/pengguna','Pengguna','bi-people-fill'],['a-audit','/admin/audit','Audit Log','bi-shield-check']]]);
  if($u&&$u['role']==='petugas')array_unshift($g,['Petugas Lapangan',[['p-home','/petugas','Tugas Saya','bi-clipboard2-check-fill']]]);
  if($u){$acc=['Akun',[['akun','/akun','Akun Saya','bi-person-circle']]];if($u['role']==='masyarakat')array_unshift($g,$acc);else array_splice($g,1,0,[$acc]);}
  return $g;}
@@ -69,6 +69,8 @@ function crumbs_html(array $c):string{
  if(!$c)return '';$h='<nav class="crumbs" aria-label="Breadcrumb"><ol>';$n=count($c);
  foreach($c as $i=>[$l,$u]){$h.='<li'.($i===$n-1?' aria-current="page"':'').'>'.($u&&$i<$n-1?'<a href="'.e($u).'">'.e($l).'</a>':'<span>'.e($l).'</span>').'</li>';}
  return $h.'</ol></nav>';}
+/* Kartu KPI bersama (akun, kualitas data, dll.) */
+function kpi(string $label,$val,string $sub,string $tone=''):string{return '<div class="kpi'.($tone?' t-'.$tone:'').'"><div class="l">'.e($label).'</div><div class="v">'.e((string)$val).'</div><div class="s">'.e($sub).'</div></div>';}
 function role_pill(string $r):string{return '<span class="role-pill role-'.e($r).'">'.icon(['admin'=>'bi-shield-lock-fill','petugas'=>'bi-person-badge-fill','masyarakat'=>'bi-people-fill'][$r]??'bi-person-fill').' '.e(role_label($r)).'</span>';}
 
 function user_menu(?array $u,bool $dark=false):string{

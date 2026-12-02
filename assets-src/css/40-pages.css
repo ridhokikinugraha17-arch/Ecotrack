@@ -197,3 +197,9 @@ a.perm:hover{border-color:var(--mint-2);box-shadow:var(--sh-2);transform:transla
 .eco-table td.nw{white-space:nowrap}
 @media (max-width:760px){body[data-page=akun] .eco-content .btn{min-height:44px}body[data-page=akun] .eco-content input:not([type=checkbox]){min-height:44px}}
 .acc-hero .kv{justify-self:stretch;width:100%}
+/* Data Quality Center */
+.dq .dq-pill{font-weight:700}.dq-ok{border-left:4px solid var(--ok)}.dq-warn{border-left:4px solid var(--warn)}.dq-err{border-left:4px solid var(--danger)}.dq-info{border-left:4px solid var(--info)}
+.dq-ok .dq-pill i{color:var(--ok)}.dq-warn .dq-pill i{color:var(--warn)}.dq-err .dq-pill i{color:var(--danger)}.dq-info .dq-pill i{color:var(--info)}
+.dq-err .dq-pill{background:#FEF2F2;border-color:#FECACA;color:#991B1B}.dq-warn .dq-pill{background:#FFFBEB;border-color:#FDE68A;color:#92400E}
+.dq-cause{font-size:.78rem;color:var(--muted);margin:0 0 .8rem}.dq-cause i{color:var(--emerald)}.dq-cause b{color:var(--ink-2)}
+.kpi.t-err{border-top:3px solid var(--danger)}

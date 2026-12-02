@@ -3,6 +3,7 @@
    Berkas diurai di browser menjadi baris JSON; server memvalidasi ULANG semuanya dan menyimpan hasil validasi di sesi
    sehingga yang diterapkan persis yang dipratinjau (klien tidak bisa mengubahnya setelah pratinjau). Semua-atau-tidak-sama-sekali. */
 require_once __DIR__.'/../layout.php';
+require_once __DIR__.'/../dataquality.php';
 
 const SIPSN_MAX_ROWS=5000;
 
@@ -13,12 +14,33 @@ function norm_wilayah(string $s):?string{
  $base=mb_strtolower(preg_replace('/^(kab\.?|kabupaten|kota)\s+/i','',$s));
  foreach(WILAYAH as $n=>$k)if(mb_strtolower(preg_replace('/^(Kab\. |Kota )/','',$n))===$base)return $n;
  return null;}
-function to_num($v):?float{
- if(is_int($v)||is_float($v))return (float)$v;$s=trim(str_replace(["\xC2\xA0",' '],'',(string)$v));if($s==='')return null;
- if(preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/',$s))return (float)str_replace(',','.',str_replace('.','',$s));
- if(preg_match('/^\d+,\d+$/',$s))return (float)str_replace(',','.',$s);
- if(preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/',$s))return (float)str_replace(',','',$s);
- if(preg_match('/^\d+(\.\d+)?$/',$s))return (float)$s;return null;}
+/* Kandidat nilai untuk satu sel angka. Sel seperti "375.424" AMBIGU: bisa 375,424 (titik desimal, gaya Inggris)
+   atau 375.424 = 375424 (titik ribuan, gaya Indonesia). Dulu selalu dibaca sebagai ribuan sehingga nilai harian
+   Tanggamus 375,424 menjadi 375424 (x1000). Kini ambiguitas dikembalikan apa adanya dan diselesaikan oleh resolve_pair(). */
+function num_candidates($v):array{
+ if(is_int($v)||is_float($v))return [(float)$v];
+ $s=trim(str_replace(["\xC2\xA0",' '],'',(string)$v));if($s==='')return [];
+ if(preg_match('/^\d{1,3}(\.\d{3}){2,}(,\d+)?$/',$s)||preg_match('/^\d{1,3}(\.\d{3})+,\d+$/',$s))return [(float)str_replace(',','.',str_replace('.','',$s))]; /* pasti ribuan: 1.387.500 / 1.234,56 */
+ if(preg_match('/^\d{1,3}\.\d{3}$/',$s))return [(float)str_replace('.','',$s),(float)$s];                                                                /* ambigu: 375.424 */
+ if(preg_match('/^\d{1,3},\d{3}$/',$s))return [(float)str_replace(',','.',$s),(float)str_replace(',','',$s)];                                          /* ambigu: 1,234 */
+ if(preg_match('/^\d+,\d+$/',$s))return [(float)str_replace(',','.',$s)];
+ if(preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/',$s))return [(float)str_replace(',','',$s)];
+ if(preg_match('/^\d+(\.\d+)?$/',$s))return [(float)$s];
+ return [];}
+/* Kompatibilitas: nilai tunggal bila tidak ambigu, selain itu null (jangan menebak). */
+function to_num($v):?float{$c=num_candidates($v);return count($c)===1?$c[0]:null;}
+function fmt_id($n):string{return rtrim(rtrim(number_format((float)$n,4,',','.'),'0'),',');}
+/* Menentukan nilai harian & tahunan sebagai PASANGAN: tafsiran ambigu dipilih hanya jika satu-satunya yang konsisten
+   dengan aturan SIPSN tahunan = harian x 365 (toleransi 5%). Mengembalikan [harian,tahunan,catatan,galat]. */
+function resolve_pair($hraw,$traw):array{
+ $hc=num_candidates($hraw);$tc=num_candidates($traw);
+ if(!$hc)return [null,null,null,'timbulan harian tidak valid'];if(!$tc)return [null,null,null,'timbulan tahunan tidak valid'];
+ if(count($hc)===1&&count($tc)===1)return [$hc[0],$tc[0],null,null];
+ $ok=[];foreach($hc as $h)foreach($tc as $t)if($h>0&&$t>0&&abs($h*365-$t)/$t<=0.05)$ok[]=[$h,$t];
+ $amb='angka ambigu (“'.mb_substr(trim((string)$hraw),0,20).'” / “'.mb_substr(trim((string)$traw),0,20).'”)';
+ if(count($ok)===1)return [$ok[0][0],$ok[0][1],$amb.' dibaca harian '.fmt_id($ok[0][0]).' dan tahunan '.fmt_id($ok[0][1]).' karena hanya itu yang konsisten dengan harian×365≈tahunan',null];
+ if(count($ok)>1)return [null,null,null,$amb.' memiliki lebih dari satu tafsiran yang konsisten; tulis dengan koma desimal (mis. 375,424) atau tanpa pemisah ribuan'];
+ return [null,null,null,$amb.' tidak punya tafsiran yang konsisten dengan harian×365≈tahunan (periksa satuan/pemisah desimal)'];}
 
 /* Validasi seluruh baris. Mengembalikan [barisValid, daftarRingkasPerBaris, ringkasan] */
 function sipsn_validate(array $in):array{
@@ -30,10 +52,12 @@ function sipsn_validate(array $in):array{
   $per=clean($r['periode']??'',10);if($per==='')$m[]='periode kosong';
   $prov=clean($r['provinsi']??'',60);if($prov===''||mb_stripos($prov,'lampung')===false)$m[]='provinsi harus Lampung';
   $kab=norm_wilayah((string)($r['kabkota']??''));if($kab===null)$m[]='kabupaten/kota “'.mb_substr(clean($r['kabkota']??'',60),0,40).'” tidak dikenal (harus salah satu dari 15 kab/kota Lampung)';
-  $h=to_num($r['harian']??null);$t=to_num($r['tahunan']??null);
-  if($h===null||$h<0||$h>1000000)$m[]='timbulan harian tidak valid';if($t===null||$t<0||$t>400000000)$m[]='timbulan tahunan tidak valid';
+  [$h,$t,$note,$perr]=resolve_pair($r['harian']??null,$r['tahunan']??null);
+  if($perr)$m[]=$perr;else{if($h<0||$h>1000000)$m[]='timbulan harian tidak valid';if($t<0||$t>400000000)$m[]='timbulan tahunan tidak valid';if($note)$w[]=$note;}
   if(!$m){$key="$tahun|$per|$kab";if(isset($seen[$key]))$m[]="duplikat dalam berkas (sama dengan baris {$seen[$key]})";else $seen[$key]=$line;}
-  if(!$m&&$h>0&&$t>0&&abs($h*365-$t)/$t>0.05)$w[]='harian×365 berbeda >5% dari tahunan (periksa satuan)';
+  if(!$m&&$h>0&&$t>0){$dev=abs($h*365-$t)/$t;
+   if($dev>0.05)$m[]='harian×365 berbeda '.round($dev*100).'% dari tahunan — ditolak karena kemungkinan salah satuan/pemisah desimal';   /* dulu hanya peringatan sehingga nilai salah bisa tersimpan */
+   elseif($dev>0.005)$w[]='harian×365 berbeda '.round($dev*100,1).'% dari tahunan';}
   $st='error';
   if(!$m){$key="$tahun|$per|$kab";if(!isset($db[$key])){$st='baru';$new++;}elseif(abs($db[$key][0]-$h)<0.00005&&abs($db[$key][1]-$t)<0.00005){$st='sama';$same++;}else{$st='ubah';$upd++;}
    $out[]=['tahun'=>$tahun,'periode'=>$per,'prov'=>'Lampung','kab'=>$kab,'h'=>$h,'t'=>$t,'st'=>$st,'old'=>$db[$key]??null];}
@@ -108,3 +132,27 @@ function h_admin_sipsn(){
  <?php page_end();}
 
 function coverage_info_admin():array{try{$r=q('SELECT tahun,COUNT(*) n FROM waste_generation_sipsn GROUP BY tahun ORDER BY tahun')->fetchAll();}catch(Throwable $x){return ['years'=>[],'min'=>0,'max'=>0,'rows'=>0];}$n=array_map('intval',array_column($r,'n'));return ['years'=>array_map('intval',array_column($r,'tahun')),'min'=>$n?min($n):0,'max'=>$n?max($n):0,'rows'=>array_sum($n)];}
+
+
+/* ---- Data Quality Center: hanya membaca; tidak mengubah data ---- */
+function h_admin_dq(){
+ need(['admin']);$R=dq_run();$S=$R['summary'];
+ $lbl=['ok'=>['Lolos','bi-check-circle-fill'],'warn'=>['Peringatan','bi-exclamation-triangle-fill'],'err'=>['Galat','bi-x-octagon-fill'],'info'=>['Informasi','bi-info-circle-fill']];
+ page_start('Kualitas Data',['active'=>'a-dq','page'=>'admin','h1'=>'Kualitas data timbulan SIPSN','sub'=>'Pemeriksaan otomatis atas data yang tersimpan: nilai kosong, duplikasi, nama wilayah, konsistensi satuan, periode, dan cakupan. Halaman ini hanya membaca dan tidak mengubah data.',
+  'meta'=>'<span class="pill"><i class="bi bi-clock-history"></i> Diperiksa '.e(dt($R['generated'])).'</span>','actions'=>'<a class="btn btn-outline-success" href="/admin/sipsn"><i class="bi bi-database-fill-gear"></i> Manajemen SIPSN</a>']);?>
+ <div class="kpi-row k4"><?=kpi('Baris data',nf($S['rows']),$S['years'].' tahun · '.$S['regions'].' kab/kota')?><?=kpi('Galat',$S['err'],$S['err']?'perlu diperbaiki sebelum dipakai':'tidak ada',$S['err']?'err':'ok')?><?=kpi('Peringatan',$S['warn'],$S['warn']?'perlu ditinjau':'tidak ada',$S['warn']?'warn':'ok')?><?=kpi('Pemeriksaan lolos',$S['ok'],'dari '.count($R['checks']).' pemeriksaan','ok')?></div>
+ <?php if($S['err']):?><div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-octagon-fill"></i><div><b>Ada <?=$S['err']?> pemeriksaan bergalat.</b> Angka di dashboard yang bergantung pada baris ini bisa menyesatkan. Perbaiki berkas sumber lalu impor ulang lewat <a href="/admin/sipsn">Manajemen SIPSN</a> (pratinjau → terapkan; setiap impor dapat di-rollback).</div></div><?php endif?>
+ <div class="acc-section-gap">
+ <?php foreach($R['checks'] as $c):[$lb,$ic]=$lbl[$c['status']];?>
+  <section class="card-eco p-card dq dq-<?=e($c['status'])?>" id="dq-<?=e($c['id'])?>"><div class="card-h"><h3><?=e($c['title'])?></h3><span class="pill dq-pill"><i class="bi <?=$ic?>"></i> <?=e($lb)?><?=$c['items']&&$c['status']!=='info'&&$c['status']!=='ok'?' · '.count($c['items']):''?></span></div>
+   <p class="text-muted" style="font-size:.84rem;margin:-.3rem 0 .6rem"><?=e($c['desc'])?></p>
+   <p class="dq-cause"><i class="bi bi-search"></i> Kemungkinan penyebab: <b><?=e($c['cause'])?></b></p>
+   <?php if($c['items']&&$c['cols']):?><div class="table-responsive"><table class="eco-table"><thead><tr><?php foreach($c['cols'] as $h):?><th><?=e($h)?></th><?php endforeach?></tr></thead><tbody><?php foreach($c['items'] as $row):?><tr><?php foreach($row as $v):?><td class="nw"><?=e((string)$v)?></td><?php endforeach?></tr><?php endforeach?></tbody></table></div><?php endif?>
+  </section>
+ <?php endforeach?>
+ <section class="card-eco p-card"><div class="card-h"><h3>Hasil impor terakhir</h3><a href="/admin/sipsn">Riwayat lengkap</a></div>
+  <?php if(!$R['imports']):?><div class="empty"><i class="bi bi-database"></i><span>Belum ada riwayat impor.</span></div><?php else:?>
+  <div class="table-responsive"><table class="eco-table"><thead><tr><th>Waktu</th><th>Berkas</th><th>Versi</th><th>Status</th><th>Dibaca</th><th>Baru</th><th>Diubah</th><th>Tetap</th><th>Ditolak</th></tr></thead><tbody>
+  <?php foreach($R['imports'] as $i):?><tr><td class="nw"><?=e(dt($i['imported_at']))?></td><td><?=e($i['source'])?></td><td class="nw">v<?=e((string)$i['version'])?></td><td class="nw"><?=e(ucfirst(str_replace('_',' ',(string)$i['status'])))?></td><td><?=nf($i['rows_read'])?></td><td><?=nf($i['rows_new'])?></td><td><?=nf($i['rows_updated'])?></td><td><?=nf($i['rows_unchanged'])?></td><td><?=nf($i['rows_rejected'])?></td></tr><?php endforeach?></tbody></table></div><?php endif?>
+ </section></div>
+<?php page_end();}
