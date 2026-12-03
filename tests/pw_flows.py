@@ -17,6 +17,7 @@ async def main():
         await pg.goto(B+'/lapor'); await pg.wait_for_timeout(800)
         rec('peta pemilih dirender (Leaflet)', await pg.evaluate("!!document.querySelector('#pickMap .leaflet-pane')"))
         rec('GPS TIDAK diminta sebelum tombol ditekan', await pg.input_value('#lat')=='')
+        await pg.select_option('#cat','2'); await pg.fill('#title','Uji browser tumpukan sampah'); await pg.fill('#description','Menguji pengiriman formulir lengkap dari browser dengan foto dan GPS.'); await pg.click('#btnNext'); await pg.wait_for_timeout(500)  # tahap 1 -> 2
         await pg.click('#btnGps'); await pg.wait_for_timeout(900)
         lat=await pg.input_value('#lat'); rec('GPS terisi setelah klik (izin diberikan)', lat.startswith('-5.113'), lat)
         rec('penanda muncul di peta', await pg.evaluate("document.querySelectorAll('#pickMap .leaflet-marker-icon').length")==1)
@@ -29,7 +30,9 @@ async def main():
         n=await pg.locator('#previews .preview').count(); rec('pratinjau 2 foto valid (file .jpg palsu ditolak)', n==2, f'{n} pratinjau')
         sz=await pg.evaluate("[...document.querySelector('#photos').files].map(f=>[f.type,f.size])"); rec('foto dikompres ke JPEG <500KB', all(t=='image/jpeg' and s<500000 for t,s in sz), str(sz))
         await pg.click('#previews .preview button'); await pg.wait_for_timeout(200); rec('hapus pratinjau bekerja', await pg.locator('#previews .preview').count()==1)
-        await pg.fill('#name','Penguji Browser'); await pg.fill('#phone','081234567890'); await pg.select_option('#cat','2'); await pg.fill('#title','Uji browser tumpukan sampah'); await pg.fill('#description','Menguji pengiriman formulir lengkap dari browser sungguhan dengan foto.'); await pg.select_option('#kab','Pesawaran')
+        await pg.select_option('#kab','Bandar Lampung') if await pg.locator('#kab').input_value()=='' else None
+        await pg.click('#btnNext'); await pg.wait_for_timeout(500)  # tahap 2 -> 3
+        await pg.fill('#name','Penguji Browser'); await pg.fill('#phone','081234567890'); await pg.check('#confirm')
         await pg.screenshot(path=f'{OUT}/lapor_filled_desktop.png',full_page=True)
         await pg.click('#btnSend'); await pg.wait_for_url('**/cek?tiket=*',timeout=15000); await pg.wait_for_timeout(500)
         rec('submit -> halaman tiket + banner sukses', 'Laporan berhasil dikirim' in await pg.inner_text('body'))
@@ -38,11 +41,11 @@ async def main():
         rec('foto tampil di halaman tiket', await pg.locator('.photos img').count()==1)
         rec('tanpa error JS di alur lapor', not errs, str(errs[:3]))
         # validasi klien: submit kosong
-        await pg.goto(B+'/lapor'); await pg.click('#btnSend'); await pg.wait_for_timeout(400)
-        rec('submit kosong ditahan + field ditandai', await pg.locator('.is-invalid').count()>=5 and '/lapor' in pg.url)
+        await pg.goto(B+'/lapor'); await pg.click('#btnNext'); await pg.wait_for_timeout(400)
+        rec('tahap 1 kosong ditahan + field ditandai', await pg.locator('.is-invalid').count()>=3 and '/lapor' in pg.url)
         await ctx.close()
         # ---------- B. GPS ditolak ----------
-        ctx=await b.new_context(viewport={'width':1280,'height':900}); pg=await ctx.new_page(); await pg.goto(B+'/lapor'); await pg.click('#btnGps'); await pg.wait_for_timeout(1500)
+        ctx=await b.new_context(viewport={'width':1280,'height':900}); pg=await ctx.new_page(); await pg.goto(B+'/lapor'); await pg.select_option('#cat','2'); await pg.fill('#title','Uji browser tumpukan sampah'); await pg.fill('#description','Menguji GPS ditolak pada formulir laporan.'); await pg.click('#btnNext'); await pg.wait_for_timeout(400); await pg.click('#btnGps'); await pg.wait_for_timeout(1500)
         st=await pg.inner_text('#gpsState'); rec('GPS ditolak -> pesan fallback manual', 'ditolak' in st or 'tidak tersedia' in st or 'habis' in st, st)
         await pg.fill('#lat','-5.4'); await pg.fill('#lng','105.2'); await pg.dispatch_event('#lng','change'); rec('input manual tetap bisa dipakai', await pg.evaluate("document.querySelectorAll('#pickMap .leaflet-marker-icon').length")==1)
         await ctx.close()
@@ -97,8 +100,8 @@ async def main():
         print('[PETUGAS UI]'); ctx=await b.new_context(viewport={'width':390,'height':844},permissions=['geolocation'],geolocation={'latitude':-5.1,'longitude':105.3},is_mobile=True,has_touch=True)
         pg=await ctx.new_page(); await login(pg,'petugas@ecotrack.test'); await pg.goto(B+'/petugas'); await pg.wait_for_timeout(600)
         ov=await pg.evaluate('document.documentElement.scrollWidth>document.documentElement.clientWidth+1'); rec('petugas mobile: tanpa overflow horizontal', not ov)
-        await pg.click('#ecoBurger'); await pg.wait_for_timeout(400); rec('sidebar menjadi drawer di mobile', await pg.evaluate("document.body.classList.contains('drawer-open')"))
-        await pg.screenshot(path=f'{OUT}/petugas_mobile_drawer.png'); await pg.click('#ecoOverlay',position={'x':370,'y':400}); await pg.wait_for_timeout(300)
+        await pg.click('#pnBurger'); await pg.wait_for_timeout(400); rec('hamburger membuka menu mobile (tanpa sidebar)', await pg.evaluate("document.body.classList.contains('menu-open')") and await pg.locator('.eco-side').count()==0)
+        await pg.screenshot(path=f'{OUT}/petugas_mobile_menu.png'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         await pg.screenshot(path=f'{OUT}/petugas_mobile.png',full_page=True)
         await ctx.close(); await b.close()
     print(f'HASIL: {sum(R)} lulus, {len(R)-sum(R)} gagal')

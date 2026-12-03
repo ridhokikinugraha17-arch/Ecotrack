@@ -74,15 +74,9 @@
     if (cp) { const t = $(cp.dataset.copy); if (t) navigator.clipboard.writeText(t.textContent.trim()).then(() => UI.toast('Disalin ke papan klip'), () => UI.toast('Gagal menyalin', 'err')); }
   });
 
-  /* ---------- Sidebar ---------- */
-  const drawerOpen = o => body.classList.toggle('drawer-open', o);
-  $('#ecoBurger') && $('#ecoBurger').addEventListener('click', () => drawerOpen(true));
-  $('#ecoOverlay') && $('#ecoOverlay').addEventListener('click', () => drawerOpen(false));
-  $('#ecoCollapse') && $('#ecoCollapse').addEventListener('click', () => {
-    const c = body.classList.toggle('collapsed'); try { localStorage.setItem('eco.side', c ? '1' : '0'); } catch (e) {}
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 280);
-  });
-  $$('.side-nav a').forEach(a => a.addEventListener('click', () => drawerOpen(false)));
+  /* ---------- Bar menu panel: tampilkan menu aktif di tengah pada layar sempit ---------- */
+  const pb = $('#pbLinks'), pbOn = pb && $('.pb-i.on', pb);
+  if (pbOn) pb.scrollLeft = Math.max(0, pbOn.offsetLeft - (pb.clientWidth - pbOn.offsetWidth) / 2);
 
   /* ---------- Navbar global (publik + halaman data) ---------- */
   const nav = $('#pubNav');
@@ -97,7 +91,17 @@
     const on = () => nav.classList.toggle('scrolled', scrollY > 24); on(); addEventListener('scroll', on, { passive: true });
     bg && bg.addEventListener('click', () => setMenu(!body.classList.contains('menu-open')));
     $$('#pnMenu a').forEach(a => a.addEventListener('click', () => setMenu(false)));
-    addEventListener('resize', () => { if (innerWidth > 1060 && body.classList.contains('menu-open')) setMenu(false); });
+    /* Dropdown desktop: hover (CSS) + klik/keyboard; tutup dengan Esc atau klik di luar */
+    const dds = $$('.pn-dd', nav);
+    const closeDD = except => dds.forEach(d => { if (d !== except) { d.classList.remove('open'); d.querySelector('.pn-dd-btn').setAttribute('aria-expanded', 'false'); } });
+    dds.forEach(d => {
+      const btn = d.querySelector('.pn-dd-btn');
+      btn.addEventListener('click', e => { e.stopPropagation(); const o = !d.classList.contains('open'); closeDD(d); d.classList.toggle('open', o); btn.setAttribute('aria-expanded', o); });
+      d.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDD(); d.classList.add('nohover'); btn.focus(); } if (e.key === 'ArrowDown' && !d.classList.contains('open')) { e.preventDefault(); btn.click(); d.querySelector('.pn-dd-card a').focus(); } });
+    });
+    dds.forEach(d => d.addEventListener('mouseleave', () => d.classList.remove('nohover')));
+    document.addEventListener('click', e => { if (!e.target.closest('.pn-dd')) closeDD(); });
+    addEventListener('resize', () => { if (innerWidth > 1180 && body.classList.contains('menu-open')) setMenu(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('menu-open')) setMenu(false); });
   }
 

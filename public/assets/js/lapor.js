@@ -73,13 +73,55 @@
   ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
   dz.addEventListener('drop', e => add([...e.dataTransfer.files]));
 
-  /* ---- kirim ---- */
+  /* ---- Wizard 3 tahap: validasi per tahap (aturan sama dengan server), ringkasan, lalu kirim ---- */
+  form.classList.add('is-wizard');
+  const steps = [...form.querySelectorAll('.wz-step')], lis = [...$('#stepper').children], barFill = $('#stepFill');
+  const bNext = $('#btnNext'), bBack = $('#btnBack'), bSend = $('#btnSend'), conf = $('#confirm'), confErr = $('#confirmErr');
+  let cur = 1;
+  const PHONE = /^(\+62|62|0)8[0-9]{7,12}$/;
+  const clearErr = el => { el.classList.remove('is-invalid'); const n = el.closest('.field')?.querySelector('.field-err.js'); if (n) n.remove(); };
+  const setErr = (el, msg) => { el.classList.add('is-invalid'); const f = el.closest('.field'); if (f && !f.querySelector('.field-err.js')) { const d = document.createElement('div'); d.className = 'field-err js'; d.textContent = msg; f.appendChild(d); } };
+  const rules = {
+    1: () => { const bad = []; const chk = (id, ok, msg) => { const el = $('#' + id); clearErr(el); if (!ok(el.value.trim())) { setErr(el, msg); bad.push(el); } };
+      chk('cat', v => v !== '', 'Pilih kategori masalah.'); chk('title', v => v.length >= 8, 'Judul minimal 8 karakter.'); chk('description', v => v.length >= 20, 'Deskripsi minimal 20 karakter agar petugas memahami masalahnya.'); return bad; },
+    2: () => { const bad = []; const kab = $('#kab'); clearErr(kab); if (!kab.value) { setErr(kab, 'Pilih kabupaten/kota.'); bad.push(kab); }
+      const la = parseFloat(latI.value.replace(',', '.')), ln = parseFloat(lngI.value.replace(',', '.')); [latI, lngI].forEach(clearErr);
+      if (isNaN(la) || isNaN(ln)) { setErr(latI, 'Tentukan titik lokasi: gunakan GPS, klik peta, atau isi koordinat.'); lngI.classList.add('is-invalid'); bad.push(latI); }
+      else if (!inBox(la, ln)) { setErr(latI, 'Koordinat berada di luar wilayah Provinsi Lampung.'); lngI.classList.add('is-invalid'); bad.push(latI); }
+      return bad; },
+    3: () => { const bad = []; const nm = $('#name'), ph = $('#phone'); clearErr(nm); clearErr(ph);
+      if (nm.value.trim().length < 3) { setErr(nm, 'Nama minimal 3 karakter.'); bad.push(nm); }
+      if (!PHONE.test(ph.value.replace(/[\s\-]/g, ''))) { setErr(ph, 'Nomor telepon/WhatsApp tidak valid (contoh 081234567890).'); bad.push(ph); }
+      confErr.hidden = conf.checked; if (!conf.checked) bad.push(conf); return bad; }
+  };
+  function review() {
+    const v = id => ($('#' + id).value || '').trim(), sel = $('#cat'), urg = (form.querySelector('input[name=urgency]:checked') || {}).value || 'sedang';
+    const loc = [v('addr'), v('kec'), v('kab')].filter(Boolean).join(', ');
+    const rows = [['Kategori', sel.options[sel.selectedIndex]?.text || '—'], ['Judul', v('title')], ['Urgensi', urg.charAt(0).toUpperCase() + urg.slice(1)], ['Lokasi', loc + ' (' + latI.value + ', ' + lngI.value + ')'], ['Foto bukti', files.length ? files.length + ' foto' : 'Tanpa foto']];
+    $('#review').innerHTML = '<h4 class="sub-t">Ringkasan laporan</h4><dl>' + rows.map(r => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>';
+  }
+  function go(n, focus = true) {
+    cur = n; steps.forEach(st => st.classList.toggle('on', +st.dataset.step === n));
+    lis.forEach(li => { const k = +li.dataset.s; li.classList.toggle('on', k === n); li.classList.toggle('done', k < n); if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    barFill.style.width = (n / 3 * 100) + '%'; bBack.hidden = n === 1; bNext.hidden = n === 3; bSend.hidden = n !== 3;
+    if (n === 2) setTimeout(() => map.invalidateSize(), 60);
+    if (n === 3) review();
+    if (focus) { $('#stepper').scrollIntoView({ behavior: 'smooth', block: 'start' }); const f = steps[n - 1].querySelector('input:not([type=hidden]):not([type=radio]):not([type=file]),select,textarea'); f && setTimeout(() => f.focus({ preventScroll: true }), 250); }
+  }
+  const invalidAt = n => rules[n]();
+  bNext.addEventListener('click', () => { const bad = invalidAt(cur); if (bad.length) { bad[0].focus(); UI.toast('Lengkapi isian yang ditandai.', 'err'); return; } go(cur + 1); });
+  bBack.addEventListener('click', () => go(cur - 1));
+  lis.forEach(li => li.addEventListener('click', () => { const k = +li.dataset.s; if (k < cur) go(k); }));
+  form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && cur < 3) { e.preventDefault(); bNext.click(); } });
+  [['cat', 'change'], ['title', 'input'], ['description', 'input'], ['kab', 'change'], ['name', 'input'], ['phone', 'input']].forEach(([id, ev]) => $('#' + id).addEventListener(ev, e => { if (e.target.classList.contains('is-invalid')) clearErr(e.target); }));
+  conf.addEventListener('change', () => { confErr.hidden = conf.checked; });
+  /* Jika server menolak (galat validasi), buka tahap yang berisi isian bermasalah */
+  const firstBad = form.querySelector('.is-invalid, .field-err:not(.js):not([hidden])'); /* galat dari server (bukan pesan konfirmasi yang tersembunyi) */
+  go(firstBad ? +firstBad.closest('.wz-step').dataset.step : 1, false);
+  if (firstBad) setTimeout(() => firstBad.scrollIntoView({ block: 'center' }), 200);
+
   form.addEventListener('submit', e => {
-    let bad = null; const need = (el, c) => { if (c) { el.classList.add('is-invalid'); bad = bad || el; } else el.classList.remove('is-invalid'); };
-    ['name', 'phone', 'cat', 'title', 'description', 'kab'].forEach(id => { const el = $('#' + id); need(el, !el.value.trim()); });
-    const la = parseFloat(latI.value.replace(',', '.')), ln = parseFloat(lngI.value.replace(',', '.'));
-    need(latI, isNaN(la) || !inBox(la, ln)); need(lngI, isNaN(ln) || !inBox(la, ln));
-    if (bad) { e.preventDefault(); bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); bad.focus(); UI.toast('Lengkapi isian yang ditandai.', 'err'); return; }
-    const b = $('#btnSend'); setTimeout(() => { b.disabled = true; b.innerHTML = '<span class="spinner"></span> Mengirim…'; }, 0);
+    for (let n = 1; n <= 3; n++) { const bad = invalidAt(n); if (bad.length) { e.preventDefault(); go(n, false); bad[0].focus(); UI.toast('Lengkapi isian yang ditandai.', 'err'); return; } }
+    setTimeout(() => { bSend.disabled = true; bSend.innerHTML = '<span class="spinner"></span> Mengirim…'; }, 0);
   });
 })();

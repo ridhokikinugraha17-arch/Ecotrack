@@ -45,20 +45,18 @@ function h_lapor(){
    <?php foreach(flashes() as [$t,$m]):?><div class="alert alert-<?=e($t)?>"><div><?=e($m)?></div></div><?php endforeach?>
    <?php if(!empty($errs['_'])):?><div class="alert alert-danger"><i class="bi bi-exclamation-octagon-fill"></i><div><?=e($errs['_'])?></div></div><?php elseif($errs):?><div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-octagon-fill"></i><div>Periksa kembali isian yang ditandai merah.<?=isset($errs['photos'])?'':' Foto perlu dipilih ulang.'?></div></div><?php endif?>
    <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-   <h2>Formulir laporan</h2><p class="text-muted small mb-0">Kolom bertanda <span class="text-danger">*</span> wajib diisi. Nama dan kontak hanya dilihat petugas; tidak ditampilkan ke publik.</p>
-   <div class="fs-t">Pelapor</div>
-   <div class="form-grid">
-    <div class="field"><label class="req" for="name">Nama pelapor</label><input id="name" name="name" required maxlength="100" autocomplete="name" value="<?=e($v['name'])?>" class="<?=isset($errs['name'])?'is-invalid':''?>"><?=field_err($errs,'name')?></div>
-    <div class="field"><label class="req" for="phone">Kontak (telepon/WhatsApp)</label><input id="phone" name="phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="081234567890" value="<?=e($v['phone'])?>" class="<?=isset($errs['phone'])?'is-invalid':''?>"><?=field_err($errs,'phone')?></div>
-   </div>
-   <div class="fs-t">Masalah</div>
+   <h2>Formulir laporan</h2><p class="text-muted small mb-2">Kolom bertanda <span class="text-danger">*</span> wajib diisi. Selesai dalam tiga tahap.</p>
+   <ol class="wz-steps" id="stepper" aria-label="Tahapan pelaporan"><li class="on" data-s="1"><span>1</span><b>Informasi masalah</b></li><li data-s="2"><span>2</span><b>Lokasi &amp; bukti</b></li><li data-s="3"><span>3</span><b>Data pelapor</b></li></ol>
+   <div class="wz-bar" aria-hidden="true"><i id="stepFill"></i></div>
+   <fieldset class="wz-step on" data-step="1"><legend>Tahap 1 — Informasi masalah</legend>
    <div class="form-grid">
     <div class="field"><label class="req" for="cat">Kategori</label><select id="cat" name="cat" required class="<?=isset($errs['cat'])?'is-invalid':''?>"><option value="">Pilih kategori…</option><?php foreach($cats as $c):?><option value="<?=$c['id']?>" <?=$v['cat']==$c['id']?'selected':''?>><?=e($c['name'])?></option><?php endforeach?></select><?=field_err($errs,'cat')?></div>
     <div class="field"><label>Tingkat urgensi</label><div class="urg"><label><input type="radio" name="urgency" value="rendah" <?=$v['urgency']==='rendah'?'checked':''?>>Rendah</label><label><input type="radio" name="urgency" value="sedang" <?=$v['urgency']==='sedang'?'checked':''?>>Sedang</label><label class="u-high"><input type="radio" name="urgency" value="tinggi" <?=$v['urgency']==='tinggi'?'checked':''?>>Tinggi</label></div></div>
     <div class="field full"><label class="req" for="title">Judul laporan</label><input id="title" name="title" required maxlength="150" placeholder="Contoh: Tumpukan sampah menutup saluran air" value="<?=e($v['title'])?>" class="<?=isset($errs['title'])?'is-invalid':''?>"><?=field_err($errs,'title')?></div>
     <div class="field full"><label class="req" for="description">Deskripsi</label><textarea id="description" name="description" required maxlength="2000" rows="4" placeholder="Jelaskan kondisi, perkiraan volume, sudah berapa lama, dan dampaknya." class="<?=isset($errs['description'])?'is-invalid':''?>"><?=e($v['description'])?></textarea><?=field_err($errs,'description')?></div>
    </div>
-   <div class="fs-t">Lokasi kejadian</div>
+   </fieldset>
+   <fieldset class="wz-step" data-step="2"><legend>Tahap 2 — Lokasi dan bukti</legend>
    <div class="form-grid">
     <div class="field"><label class="req" for="kab">Kabupaten/Kota</label><select id="kab" name="kab" required class="<?=isset($errs['kab'])?'is-invalid':''?>"><option value="">Pilih…</option><?php foreach(KAB as $k):?><option <?=$v['kab']===$k?'selected':''?>><?=e($k)?></option><?php endforeach?></select><?=field_err($errs,'kab')?></div>
     <div class="field"><label for="kec">Kecamatan</label><input id="kec" name="kec" maxlength="60" value="<?=e($v['kec'])?>"></div>
@@ -68,10 +66,19 @@ function h_lapor(){
    <div class="pick-map" id="pickMap" role="application" aria-label="Peta pemilih lokasi: klik untuk menandai"></div>
    <p class="help">Klik peta atau seret penanda untuk menentukan titik. Jika GPS gagal, isi koordinat secara manual.</p>
    <div class="form-grid"><div class="field"><label class="req" for="lat">Latitude</label><input id="lat" name="lat" inputmode="decimal" placeholder="-5.4295" value="<?=e($v['lat'])?>" class="<?=isset($errs['lat'])?'is-invalid':''?>"></div><div class="field"><label class="req" for="lng">Longitude</label><input id="lng" name="lng" inputmode="decimal" placeholder="105.2610" value="<?=e($v['lng'])?>" class="<?=isset($errs['lat'])?'is-invalid':''?>"></div></div><?=field_err($errs,'lat')?>
-   <div class="fs-t">Foto bukti <small class="text-muted" style="text-transform:none;letter-spacing:0">(maks. 3, JPG/PNG/WebP)</small></div>
+   <h4 class="sub-t">Foto bukti <small class="text-muted">(maks. 3 foto, JPG/PNG/WebP, otomatis dikecilkan)</small></h4>
    <label class="dropzone" id="dz" for="photos"><i class="bi bi-cloud-arrow-up"></i><b>Tarik foto ke sini atau klik untuk memilih</b><small>Foto dikecilkan otomatis di perangkat Anda sebelum dikirim.</small><input id="photos" name="photos[]" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
    <div class="previews" id="previews" aria-live="polite"></div><?=field_err($errs,'photos')?>
-   <div class="d-flex gap-2 flex-wrap mt-4"><button class="btn btn-eco btn-lg" type="submit" id="btnSend"><i class="bi bi-send-fill"></i> Kirim laporan</button><a class="btn btn-ghost btn-lg" href="/">Batal</a></div>
+   </fieldset>
+   <fieldset class="wz-step" data-step="3"><legend>Tahap 3 — Data pelapor dan konfirmasi</legend>
+   <div class="form-grid">
+    <div class="field"><label class="req" for="name">Nama pelapor</label><input id="name" name="name" required maxlength="100" autocomplete="name" value="<?=e($v['name'])?>" class="<?=isset($errs['name'])?'is-invalid':''?>"><?=field_err($errs,'name')?></div>
+    <div class="field"><label class="req" for="phone">Kontak (telepon/WhatsApp)</label><input id="phone" name="phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="081234567890" value="<?=e($v['phone'])?>" class="<?=isset($errs['phone'])?'is-invalid':''?>"><?=field_err($errs,'phone')?></div>
+   </div>
+    <div class="review" id="review" aria-live="polite"></div>
+    <label class="confirm"><input type="checkbox" id="confirm"> <span>Saya menyatakan data di atas benar. Nama dan kontak hanya dilihat petugas dan tidak ditampilkan ke publik.</span></label><div class="field-err" id="confirmErr" hidden>Centang pernyataan untuk melanjutkan.</div>
+   </fieldset>
+   <div class="wz-nav"><a class="btn btn-ghost" href="/" id="btnCancel">Batal</a><span class="grow"></span><button class="btn btn-outline-success" type="button" id="btnBack" hidden><i class="bi bi-arrow-left"></i> Kembali</button><button class="btn btn-eco" type="button" id="btnNext">Lanjut <i class="bi bi-arrow-right"></i></button><button class="btn btn-eco" type="submit" id="btnSend" hidden><i class="bi bi-send-fill"></i> Kirim laporan</button></div>
   </form>
   <aside class="side-stack">
    <div class="card-eco p-card"><h3>Cek status laporan</h3><p class="text-muted small">Sudah punya nomor tiket?</p><form action="/cek" method="get" class="d-flex gap-2"><input name="tiket" placeholder="ECO-20261128-ABC123" maxlength="30" aria-label="Nomor tiket" required><button class="btn btn-eco" type="submit"><i class="bi bi-search"></i></button></form></div>
@@ -79,6 +86,17 @@ function h_lapor(){
    <div class="card-eco p-card"><h3><i class="bi bi-shield-lock-fill text-success"></i> Privasi Anda</h3><p class="text-muted small mb-0">Nama dan kontak hanya dapat dilihat admin dan petugas yang menangani laporan. Halaman publik hanya menampilkan judul, kategori, lokasi, dan status.</p></div>
   </aside></div></div>
  <?php page_end();}
+
+/* Timeline publik 6 tahap. $hist = riwayat status (terbaru dulu). Waktu tiap tahap diambil dari riwayat nyata, tidak diisi/dikarang. */
+function public_timeline(array $r,array $hist):array{
+ $idx=['Menunggu'=>2,'Diverifikasi'=>3,'Ditugaskan'=>4,'Dalam Proses'=>5,'Selesai'=>6][$r['status']]??2;
+ $stages=[[1,'Laporan diterima',null],[2,'Menunggu verifikasi','Menunggu'],[3,'Diverifikasi','Diverifikasi'],[4,'Ditugaskan kepada petugas','Ditugaskan'],[5,'Dalam penanganan','Dalam Proses'],[6,'Selesai','Selesai']];
+ $when=[];foreach(array_reverse($hist) as $h)if(!isset($when[$h['status']]))$when[$h['status']]=$h['created_at'];
+ $out=[];foreach($stages as [$n,$l,$st]){
+  $state=$r['status']==='Selesai'?'done':($n<$idx?'done':($n===$idx?'now':'todo'));if($n===1)$state='done';
+  $t=$n===1?$r['created_at']:($st?($when[$st]??null):null);$out[]=['n'=>$n,'l'=>$l,'s'=>$state,'t'=>$t];}
+ return $out;}
+function next_step_text(string $st):string{return ['Menunggu'=>'Laporan Anda sudah masuk dan menunggu verifikasi administrator. Biasanya diperiksa dalam beberapa hari kerja.','Diverifikasi'=>'Laporan telah diverifikasi. Administrator akan menugaskannya kepada petugas wilayah.','Ditugaskan'=>'Laporan sudah ditugaskan kepada petugas dan menunggu penanganan di lapangan.','Dalam Proses'=>'Petugas sedang menangani laporan Anda. Bukti penanganan akan dilampirkan setelah selesai.','Selesai'=>'Penanganan selesai. Terima kasih sudah ikut menjaga lingkungan Lampung.','Ditolak'=>'Laporan tidak dapat ditindaklanjuti. Alasannya tercantum pada riwayat di bawah.'][$st]??'';}
 
 function h_cek(){
  $t=strtoupper(inp('tiket',30,'get'));$r=null;$msg='';
@@ -100,14 +118,17 @@ function h_cek(){
   <article class="card-eco track-card fade-in">
    <div class="track-head"><div><span class="tag"><?=e($r['cat']??'Umum')?></span><h2 class="mt-2 mb-1" style="font-size:1.25rem"><?=e($r['title'])?></h2><div class="mono text-muted"><?=e($r['ticket'])?> · dikirim <?=e(dt($r['created_at']))?></div></div><div class="text-end"><?=badge($r['status'])?><?php if($r['urgency']==='tinggi'):?><div class="mt-1"><span class="badge st-menunggu">Urgensi tinggi</span></div><?php endif?></div></div>
    <?php if($r['status']==='Ditolak'):?><div class="alert alert-warning"><i class="bi bi-slash-circle-fill"></i><div>Laporan ini tidak dapat ditindaklanjuti. Lihat alasannya pada riwayat di bawah.</div></div>
-   <?php else:?><div class="track-steps" aria-label="Progres penanganan"><?php foreach($steps as [$l,$c]):?><div class="<?=$c?>"><?=e($l)?></div><?php endforeach?></div><?php endif?>
+   <?php else:?><ol class="ptl" aria-label="Progres penanganan laporan"><?php foreach(public_timeline($r,$hist) as $s):?><li class="<?=$s['s']?>"<?=$s['s']==='now'?' aria-current="step"':''?>><span class="dot"><?=$s['s']==='done'?'<i class="bi bi-check-lg"></i>':$s['n']?></span><b><?=e($s['l'])?></b><small><?=$s['t']?e(dt($s['t'])):($s['s']==='todo'?'Belum':'')?></small></li><?php endforeach?></ol><?php endif?>
+   <?php if(next_step_text($r['status'])):?><div class="next-step"><i class="bi bi-info-circle-fill"></i><div><b>Apa selanjutnya?</b> <?=e(next_step_text($r['status']))?></div></div><?php endif?>
    <?php if($r['is_demo']):?><div class="alert alert-info"><i class="bi bi-info-circle-fill"></i><div>Laporan ini adalah <b>data simulasi</b> untuk demonstrasi.</div></div><?php endif?>
    <div class="grid cols-2" style="gap:1.2rem">
     <div><h3 class="mini-h">Deskripsi</h3><p class="small"><?=nl2br(e($r['description']))?></p>
      <h3 class="mini-h mt-3">Lokasi</h3><p class="small mb-2"><i class="bi bi-geo-alt-fill text-success"></i> <?=e(trim(($r['kecamatan']?$r['kecamatan'].', ':'').$r['kabupaten']))?></p>
      <?php if($r['lat']!==null):?><div class="pick-map" id="trackMap" style="height:200px" data-lat="<?=e($r['lat'])?>" data-lng="<?=e($r['lng'])?>" data-color="<?=e(color($r['status']))?>"></div><a class="btn btn-outline-success btn-sm mt-2" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=<?=e($r['lat'])?>&amp;mlon=<?=e($r['lng'])?>#map=16/<?=e($r['lat'])?>/<?=e($r['lng'])?>"><i class="bi bi-box-arrow-up-right"></i> Buka di OpenStreetMap</a><?php endif?></div>
     <div><h3 class="mini-h">Riwayat status</h3><ol class="timeline"><?php foreach($hist as $h):?><li><?=badge($h['status'])?><time><?=e(dt($h['created_at']))?></time><?php if($h['note']):?><p><?=e($h['note'])?></p><?php endif?></li><?php endforeach?></ol></div></div>
-   <?php if($imgs):?><h3 class="mini-h mt-4">Foto</h3><div class="photos"><?php foreach($imgs as $im):?><a href="<?=e(img_url($im['file']))?>" target="_blank" rel="noopener"><img loading="lazy" src="<?=e(img_url($im['file']))?>" alt="Foto <?=$im['kind']==='lapangan'?'penanganan lapangan':'laporan'?>"></a><?php endforeach?></div><?php endif?>
+   <?php $own=array_filter($imgs,fn($i)=>$i['kind']!=='lapangan');$proof=array_filter($imgs,fn($i)=>$i['kind']==='lapangan');?>
+   <?php if($own):?><h3 class="mini-h mt-4">Foto laporan</h3><div class="photos"><?php foreach($own as $im):?><a href="<?=e(img_url($im['file']))?>" target="_blank" rel="noopener"><img loading="lazy" src="<?=e(img_url($im['file']))?>" alt="Foto laporan"></a><?php endforeach?></div><?php endif?>
+   <?php if($proof):?><h3 class="mini-h mt-4">Bukti penanganan oleh petugas</h3><div class="photos"><?php foreach($proof as $im):?><a href="<?=e(img_url($im['file']))?>" target="_blank" rel="noopener"><img loading="lazy" src="<?=e(img_url($im['file']))?>" alt="Foto penanganan lapangan"></a><?php endforeach?></div><?php elseif($r['status']==='Selesai'):?><p class="small text-muted mt-3 mb-0"><i class="bi bi-camera"></i> Bukti foto penyelesaian belum dilampirkan petugas.</p><?php endif?>
   </article><?php endif?>
  </div>
  <?php page_end();}

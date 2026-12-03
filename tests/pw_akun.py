@@ -28,7 +28,7 @@ with sync_playwright() as p:
     T('telepon tidak valid ditolak',  'tidak valid' in pg.inner_text('#profil'))
     pg.fill('#name','Warga Demo Baru'); pg.fill('#phone','081234567890'); pg.click('#profil button[type=submit]'); pg.wait_for_load_state('networkidle')
     T('simpan profil berhasil + flash',  'Profil diperbarui' in pg.inner_text('.alert-success') and sql("SELECT CONCAT(name,'|',phone) FROM users WHERE email='warga@ecotrack.test'")=='Warga Demo Baru|081234567890')
-    T('nama baru tampil di topbar & sidebar','Warga Demo Baru' in pg.inner_text('.eco-top') and 'Warga Demo Baru' in pg.inner_text('.side-user'))
+    T('nama baru tampil di navbar (chip pengguna)','Warga Demo Baru' in pg.inner_text('#pubNav .top-user'))
     T('audit account.profile tercatat',int(sql("SELECT COUNT(*) FROM audit_log WHERE action='account.profile'"))>=1)
     # tamper: role & email lewat POST biasa harus diabaikan
     tok=pg.get_attribute('body','data-csrf')

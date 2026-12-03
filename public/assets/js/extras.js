@@ -12,7 +12,7 @@
     const body = $('#matrixBody'); if (!body) return;
     const agg = E().regionAgg(E().filtered()).sort((a, b) => b.harian - a.harian), x = await load();
     const cnt = (list, f) => { const m = {}; list.forEach(i => { const k = norm(f(i)); m[k] = (m[k] || 0) + 1; }); return m; };
-    const rep = cnt(x.r, i => i.kabupaten), done = cnt(x.r.filter(i => i.status === 'Selesai'), i => i.kabupaten), bank = cnt(x.b, i => i.kabupaten);
+    const real = x.r.filter(i => !i.is_demo), rep = cnt(real, i => i.kabupaten), done = cnt(real.filter(i => i.status === 'Selesai'), i => i.kabupaten), bank = cnt(x.b.filter(i => i.verified !== false), i => i.kabupaten); /* hanya laporan nyata & bank sampah terverifikasi */
     body.innerHTML = agg.length ? agg.map(r => { const k = norm(r.nama); return `<tr><td><b>${esc(E().short ? E().short(r.nama) : r.nama)}</b></td><td class="num">${fmt(r.harian, 1)}</td><td class="num">${rep[k] || '–'}</td><td class="num">${done[k] || '–'}</td><td class="num">${bank[k] || '–'}</td></tr>`; }).join('') : '<tr><td colspan="5" class="nd">Data tidak tersedia untuk filter ini</td></tr>';
   }
 
@@ -56,7 +56,7 @@
       if (page === 'data') { const b = $('#tblBody'), go = tr => tr && tr.dataset.k && detail(tr.dataset.k); b.addEventListener('click', e => go(e.target.closest('tr'))); b.addEventListener('keydown', e => { if (e.key === 'Enter') go(e.target.closest('tr')); }); }
       if (page === 'stat') [['Csv', 'csv'], ['Xlsx', 'xlsx'], ['Pdf', 'pdf']].forEach(([i, k]) => $('#btnYr' + i) && $('#btnYr' + i).addEventListener('click', () => yrExport(k)));
     },
-    render(page) { if (page === 'dash') matrix(); }
+    render(page) { if (page === 'dash' || page === 'analisis') matrix(); }
   };
   /* render pertama dipicu Eco.start -> mod.render(); pastikan matriks terisi pada pemuatan awal juga */
 })();

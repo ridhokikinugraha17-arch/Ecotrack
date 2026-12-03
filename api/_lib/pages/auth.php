@@ -6,10 +6,9 @@ function auth_open(string $title,string $h1,string $sub,string $img='hutan'){
  page_start($title,['shell'=>'auth','page'=>'auth','js'=>['auth.js']]);?>
  <div class="auth">
   <section class="auth-art"><div class="bg" style="background-image:url(/assets/img/<?=e($img)?>.webp)" role="img" aria-label="Ilustrasi hutan tropis Lampung"></div>
-   <a class="pn-brand" href="/"><?=logo_svg(38)?><span><b>Eco<span>Track</span></b><small>Lampung</small></span></a>
    <h2>Bersama menjaga Lampung tetap hijau.</h2><p>Satu akun untuk memantau data lingkungan, melacak laporan Anda, dan berkontribusi pada pengelolaan sampah yang lebih baik.</p>
    <ul><li><i class="bi bi-check-circle-fill"></i> Lacak status laporan secara real-time</li><li><i class="bi bi-check-circle-fill"></i> Notifikasi saat laporan diproses petugas</li><li><i class="bi bi-check-circle-fill"></i> Data pribadi pelapor dilindungi</li></ul></section>
-  <section class="auth-form"><a class="btn btn-ghost btn-sm auth-top" href="/"><i class="bi bi-arrow-left"></i> Beranda</a>
+  <section class="auth-form">
    <div class="auth-card fade-in"><h1><?=e($h1)?></h1><p class="sub"><?=e($sub)?></p>
    <?php foreach(flashes() as [$t,$m]):?><div class="alert alert-<?=e($t)?>" role="alert"><div><?=e($m)?></div></div><?php endforeach;
 }

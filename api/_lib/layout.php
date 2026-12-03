@@ -5,24 +5,27 @@
 function logo_svg(int $s=34):string{return '<svg width="'.$s.'" height="'.$s.'" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A3E635"/><stop offset="1" stop-color="#10B981"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><path d="M11 27c0-10 6-15 18-15 0 10-5 16-15 16" fill="#14532D"/><path d="M13 29c3-6 7-9 12-11" stroke="#ECFDF5" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';}
 function icon($n):string{return '<i class="bi '.e($n).'" aria-hidden="true"></i>';}
 
-function pub_links():array{return [['/','Beranda','home'],['/dashboard','Dashboard','dash'],['/peta','Peta','peta'],['/banksampah','Bank Sampah','bank'],['/analisis','Analisis','analisis'],['/lapor','Lapor','lapor']];}
+/* Struktur menu navbar (satu sumber): item tunggal ['k','l','h','i'] atau grup dropdown ['k','l','i','c'=>[[key,href,label,icon,deskripsi]...]] */
+function pub_menu():array{return [
+ ['k'=>'home','l'=>'Beranda','h'=>'/','i'=>'bi-house-fill'],
+ ['k'=>'dash','l'=>'Dashboard','h'=>'/dashboard','i'=>'bi-grid-1x2-fill'],
+ ['k'=>'data','l'=>'Data','i'=>'bi-table','c'=>[['data','/sipsn','Data Timbulan Sampah','bi-table','Tabel data mentah SIPSN + ekspor'],['stat','/statistik','Statistik Tahunan','bi-bar-chart-line-fill','Tren dan perbandingan antar tahun']]],
+ ['k'=>'peta','l'=>'Peta Persebaran','h'=>'/peta','i'=>'bi-map-fill'],
+ ['k'=>'layanan','l'=>'Layanan','i'=>'bi-megaphone-fill','c'=>[['lapor','/lapor','Lapor','bi-megaphone-fill','Laporkan masalah lingkungan'],['cek','/cek','Cek Status Laporan','bi-search','Lacak laporan dengan nomor tiket'],['bank','/banksampah','Bank Sampah','bi-recycle','Cari bank sampah di sekitar Anda']]],
+ ['k'=>'analisis','l'=>'Analisis','h'=>'/analisis','i'=>'bi-graph-up-arrow'],
+ ['k'=>'info','l'=>'Informasi Lingkungan','h'=>'/lingkungan','i'=>'bi-tree-fill']];}
+function pub_leaf_keys():array{$k=[];foreach(pub_menu() as $m){if(isset($m['c']))foreach($m['c'] as $c)$k[]=$c[0];else $k[]=$m['k'];}return $k;}
+function pub_parent(string $leaf):string{foreach(pub_menu() as $m)if(isset($m['c'])&&in_array($leaf,array_column($m['c'],0),true))return $m['k'];return $leaf;}
 
 /* Menu aktif navbar ditentukan otomatis dari URL yang sedang dibuka (satu sumber kebenaran untuk semua halaman).
-   Halaman turunan ikut menyorot induknya: /sipsn & /statistik -> Dashboard, /banksampah/{id} -> Bank Sampah, /cek -> Lapor. */
+   Mengembalikan kunci daun (mis. 'stat'); induk dropdown ikut menyala lewat pub_parent(). */
 function pub_active(array $o=[]):string{
  $p=req_path();
- $map=['/'=>'home','/dashboard'=>'dash','/sipsn'=>'dash','/statistik'=>'dash','/peta'=>'peta','/analisis'=>'analisis','/lapor'=>'lapor','/cek'=>'lapor'];
+ $map=['/'=>'home','/dashboard'=>'dash','/sipsn'=>'data','/statistik'=>'stat','/peta'=>'peta','/analisis'=>'analisis','/lapor'=>'lapor','/cek'=>'cek','/lingkungan'=>'info'];
  if(isset($map[$p]))return $map[$p];
  if(str_starts_with($p,'/banksampah'))return 'bank';
- $k=(string)($o['active']??'');$alias=['data'=>'dash','stat'=>'dash'];$k=$alias[$k]??$k;
- return in_array($k,array_column(pub_links(),2),true)&&!preg_match('#^/(admin|petugas|akun)#',$p)?$k:'';}
-
-/* Sub-navigasi halaman data (pengganti grup 'Data & Analitik' pada sidebar lama) */
-function data_subnav(string $active):string{
- $t=[['dash','/dashboard','Dashboard','bi-grid-1x2-fill'],['data','/sipsn','Data Timbulan Sampah','bi-table'],['peta','/peta','Peta Persebaran','bi-map-fill'],['analisis','/analisis','Analisis Data','bi-graph-up-arrow'],['stat','/statistik','Statistik Tahunan','bi-bar-chart-line-fill']];
- $h='<nav class="data-tabs" aria-label="Data dan analitik">';
- foreach($t as [$k,$u,$l,$ic])$h.='<a href="'.$u.'"'.($active===$k?' class="on" aria-current="page"':'').'>'.icon($ic).' <span>'.e($l).'</span></a>';
- return $h.'</nav>';}
+ $k=(string)($o['active']??'');$alias=['dash'=>'dash','stat'=>'stat'];$k=$alias[$k]??$k;
+ return in_array($k,pub_leaf_keys(),true)&&!preg_match('#^/(admin|petugas|akun)#',$p)?$k:'';}
 
 function nav_groups(?array $u):array{
  $g=[['Data & Analitik',[['dash','/dashboard','Dashboard','bi-grid-1x2-fill'],['data','/sipsn','Data Timbulan Sampah','bi-table'],['peta','/peta','Peta Persebaran','bi-map-fill'],['analisis','/analisis','Analisis Data','bi-graph-up-arrow'],['stat','/statistik','Statistik Tahunan','bi-bar-chart-line-fill']]],
@@ -38,7 +41,7 @@ function page_start(string $title,array $o=[]){
  $o+=['shell'=>'app','active'=>'','page'=>'','libs'=>[],'js'=>[],'desc'=>'EcoTrack Lampung — platform pemantauan sampah dan lingkungan Provinsi Lampung berbasis data SIPSN, peta spasial, dan pelaporan masyarakat.','h1'=>'','sub'=>'','filters'=>false,'solid'=>false,'nature'=>false,'bodyclass'=>'','actions'=>'','crumbs'=>null,'meta'=>''];
  $GLOBALS['_o']=$o;$GLOBALS['_js']=[];secure_headers();header('Content-Type: text/html; charset=utf-8');if(preg_match('#^/(admin|petugas|akun|login|daftar|lupa-sandi|reset-sandi)#',req_path()))header('X-Robots-Tag: noindex, nofollow');header('Cache-Control: private, no-cache');
  $u=user();$GLOBALS['_u']=$u;$v=ASSET_V;$sh=$o['shell'];
- $cls=trim(($sh==='app'?'eco-app ':'').(in_array($sh,['pub','data'],true)?'pub ':'').($sh==='data'?'data-pg ':'').($o['nature']?'has-nature ':'').$o['bodyclass']);
+ $cls=trim(($sh==='app'?'panel-pg ':'').(in_array($sh,['pub','data','app','auth'],true)?'pub ':'').($sh==='data'?'data-pg ':'').($o['nature']?'has-nature ':'').$o['bodyclass']);
  ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title><?=e($title)?> | EcoTrack Lampung</title><meta name="description" content="<?=e($o['desc'])?>"><meta name="theme-color" content="#14532D">
 <meta property="og:title" content="<?=e($title)?> | EcoTrack Lampung"><meta property="og:description" content="<?=e($o['desc'])?>"><meta property="og:type" content="website"><meta property="og:image" content="/assets/img/hutan.webp">
@@ -52,8 +55,8 @@ function page_start(string $title,array $o=[]){
 <?php
  if($sh==='pub')pub_nav($u,$o);
  elseif($sh==='data'){pub_nav($u,['solid'=>true]+$o);data_open($u,$o);}
- elseif($sh==='app')app_open($u,$o);
- elseif($sh==='auth')echo '<main id="main">';
+ elseif($sh==='app'){pub_nav($u,['solid'=>true]+$o);app_open($u,$o);}
+ elseif($sh==='auth')pub_nav($u,['solid'=>true]+$o);
  else echo '<main id="main">';
 }
 
@@ -88,17 +91,20 @@ function notif_bell():string{
    dan shell 'data' (dashboard, data, peta, analisis, statistik). Varian warna diatur CSS: transparan di atas hero,
    hijau gelap semi-transparan pada halaman terang ('solid') dan setelah halaman digulir ('scrolled'). */
 function pub_nav(?array $u,array $o){$solid=!empty($o['solid'])?' solid':'';$act=pub_active($o);
- $ico=['home'=>'bi-house-fill','dash'=>'bi-grid-1x2-fill','peta'=>'bi-map-fill','bank'=>'bi-recycle','analisis'=>'bi-graph-up-arrow','lapor'=>'bi-megaphone-fill'];?>
+ ?>
+<a class="skip-link" href="#main">Lewati ke konten</a>
 <header class="pub-nav<?=$solid?>" id="pubNav"><div class="pn-in">
  <a class="pn-brand" href="/" aria-label="EcoTrack Lampung — Beranda"><?=logo_svg(36)?><span><b>Eco<span>Track</span></b><small>Lampung</small></span></a>
- <nav class="pn-links" aria-label="Navigasi utama"><?php foreach(pub_links() as [$h,$l,$k]):?><a href="<?=$h?>"<?=$act===$k?' class="on" aria-current="page"':''?>><?=e($l)?></a><?php endforeach?></nav>
+ <nav class="pn-links" aria-label="Navigasi utama"><?php $actP=pub_parent($act);foreach(pub_menu() as $m):if(isset($m['c'])):$on=$actP===$m['k'];?>
+  <div class="pn-dd" data-dd><button class="pn-dd-btn<?=$on?' on':''?>" type="button" aria-haspopup="true" aria-expanded="false"<?=$on?' aria-current="page"':''?>><?=e($m['l'])?> <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+   <div class="pn-dd-menu" role="menu"><div class="pn-dd-card"><?php foreach($m['c'] as [$ck,$ch,$cl,$ci,$cd]):?><a role="menuitem" href="<?=$ch?>"<?=$act===$ck?' class="on" aria-current="page"':''?>><span class="di"><i class="bi <?=$ci?>"></i></span><span><b><?=e($cl)?></b><small><?=e($cd)?></small></span></a><?php endforeach?></div></div></div>
+  <?php else:?><a href="<?=$m['h']?>"<?=$act===$m['k']?' class="on" aria-current="page"':''?>><?=e($m['l'])?></a><?php endif;endforeach?></nav>
  <div class="pn-act">
   <?php if($u):?><a class="btn btn-lime btn-sm hide-m" href="/lapor"><?=icon('bi-megaphone-fill')?> Buat Laporan</a><?=notif_bell()?><?=user_menu($u)?>
   <?php else:?><a class="btn btn-glass btn-sm hide-m" href="/login">Masuk</a><a class="btn btn-lime btn-sm" href="/lapor"><?=icon('bi-megaphone-fill')?> <span class="hide-m">Buat </span>Laporan</a><?php endif?>
   <button class="icon-btn pn-burger" type="button" id="pnBurger" aria-label="Buka menu" aria-controls="pnMenu" aria-expanded="false"><i class="bi bi-list"></i></button>
  </div></div>
- <div class="pn-menu" id="pnMenu"><?php foreach(pub_links() as [$h,$l,$k]):?><a class="l<?=$act===$k?' on':''?>" href="<?=$h?>"<?=$act===$k?' aria-current="page"':''?>><?=icon($ico[$k])?> <?=e($l)?></a><?php endforeach?>
-  <a class="l" href="/sipsn"><?=icon('bi-table')?> Data Timbulan Sampah</a><a class="l" href="/statistik"><?=icon('bi-bar-chart-line-fill')?> Statistik Tahunan</a><a class="l" href="/cek"><?=icon('bi-search')?> Cek Status Laporan</a><a class="l" href="/lingkungan"><?=icon('bi-tree-fill')?> Informasi Lingkungan</a>
+ <div class="pn-menu" id="pnMenu"><?php foreach(pub_menu() as $m):if(isset($m['c'])):?><div class="pm-h"><?=e($m['l'])?></div><?php foreach($m['c'] as [$ck,$ch,$cl,$ci]):?><a class="l<?=$act===$ck?' on':''?>" href="<?=$ch?>"<?=$act===$ck?' aria-current="page"':''?>><?=icon($ci)?> <?=e($cl)?></a><?php endforeach;else:?><a class="l<?=$act===$m['k']?' on':''?>" href="<?=$m['h']?>"<?=$act===$m['k']?' aria-current="page"':''?>><?=icon($m['i'])?> <?=e($m['l'])?></a><?php endif;endforeach?>
   <div class="btns"><?php if($u):?><a class="btn btn-lime" href="<?=e(home_for($u['role']))?>">Panel saya</a><a class="btn btn-glass" href="/logout" data-logout>Keluar</a><?php else:?><a class="btn btn-lime" href="/login">Masuk</a><a class="btn btn-glass" href="/daftar">Daftar akun</a><?php endif?></div></div>
 </header><main id="main" class="pub-main<?=!empty($o['solid'])?' pad':''?>">
 <?php }
@@ -106,9 +112,9 @@ function pub_nav(?array $u,array $o){$solid=!empty($o['solid'])?' solid':'';$act
 /* Pembuka konten halaman data: sub-navigasi, flash, judul, filter. Navbar-nya tetap pub_nav() yang sama. */
 function data_open(?array $u,array $o){
  if($o['nature'])echo '<div class="nature" aria-hidden="true"><i data-bg="/assets/img/hutan.webp"></i><i data-bg="/assets/img/jalur-hutan.webp"></i><i data-bg="/assets/img/mangrove.webp"></i></div>';
- echo '<div class="eco-content data-content">'.data_subnav((string)$o['active']);
+ echo '<div class="eco-content data-content">';
  foreach(flashes() as [$t,$m])echo '<div class="alert alert-'.e($t).'" role="alert"><i class="bi bi-'.($t==='success'?'check-circle-fill':($t==='danger'?'exclamation-octagon-fill':'info-circle-fill')).'"></i><div>'.e($m).'</div></div>';
- if($o['h1']){echo '<div class="page-head"><div class="ph-row"><div><h1>'.e($o['h1']).'</h1>'.($o['sub']?'<p>'.e($o['sub']).'</p>':'').'</div>'.$o['actions'].'</div></div>';}
+ if($o['h1']){echo '<div class="page-head"><div class="ph-row"><div><h1>'.e($o['h1']).'</h1>'.($o['sub']?'<p>'.e($o['sub']).'</p>':'').($o['meta']?'<div class="ph-meta">'.$o['meta'].'</div>':'').'</div>'.$o['actions'].'</div></div>';}
  echo '<div id="ecoNotice" role="status" aria-live="polite"></div>';
  if($o['filters'])filter_bar();}
 
@@ -122,29 +128,26 @@ function pub_footer(){?>
   <div class="pf-copy"><span>© <?=date('Y')?> EcoTrack Lampung. Seluruh angka bersumber dari basis data; ilustrasi foto bersifat dekoratif.</span><span>Data timbulan: SIPSN KLHK · Peta: Kemendagri &amp; OpenStreetMap</span></div></footer>
 <?php }
 
+/* Menu panel (horizontal, di bawah navbar global). Menu publik (Dashboard, Peta, dll.) sudah ada di navbar global,
+   jadi bar ini hanya memuat menu khusus peran + Akun Saya. Sumber item tetap nav_groups() agar tidak ada menu yang hilang. */
+function panel_items(?array $u):array{
+ if(!$u)return [];
+ $short=['a-home'=>'Ringkasan','a-lap'=>'Laporan','a-bank'=>'Bank Sampah','a-fas'=>'Fasilitas','a-sipsn'=>'SIPSN','a-dq'=>'Kualitas Data','a-user'=>'Pengguna','a-audit'=>'Audit Log','p-home'=>'Tugas Saya','akun'=>'Akun Saya'];
+ $out=[];foreach(nav_groups($u) as [$gl,$its])if(in_array($gl,['Administrasi','Petugas Lapangan','Akun'],true))foreach($its as [$k,$h,$l,$ic])$out[]=[$k,$h,$short[$k]??$l,$ic,$l];
+ if($u['role']==='masyarakat'){$out[]=['m-lapor','/lapor','Buat Laporan','bi-megaphone-fill','Buat laporan baru'];$out[]=['m-cek','/cek','Cek Status','bi-search','Cek status laporan'];}
+ return $out;}
+function panel_bar(?array $u,array $o):string{
+ $it=panel_items($u);if(!$it)return '';
+ $h='<nav class="panel-bar" aria-label="Menu '.e(strtolower(panel_label($u['role']))).'"><div class="pb-in"><span class="pb-ctx">'.e(panel_label($u['role'])).'</span><div class="pb-links" id="pbLinks">';
+ foreach($it as [$k,$href,$lb,$ic,$title])$h.='<a class="pb-i'.($o['active']===$k?' on':'').'" href="'.e($href).'" title="'.e($title).'"'.($o['active']===$k?' aria-current="page"':'').'>'.icon($ic).'<span>'.e($lb).'</span></a>';
+ return $h.'</div></div></nav>';}
+
 function app_open(?array $u,array $o){
  /* Breadcrumb otomatis: Beranda / <Panel peran> / <halaman>, kecuali halaman menentukan sendiri ($o['crumbs']) */
  $c=$o['crumbs'];
- if($c===null&&$u&&$o['h1']){$home=in_array($o['active'],['a-home','p-home'],true);$c=[['Beranda','/'],[panel_label($u['role']),$home?null:home_for($u['role'])]];if(!$home)$c[]=[$o['h1'],null];}?>
-<div class="eco-overlay" id="ecoOverlay"></div>
-<aside class="eco-side" id="ecoSide" aria-label="Navigasi samping">
- <a class="brand" href="/"><span class="logo"><?=logo_svg(34)?></span><span class="brand-text"><b>EcoTrack Lampung</b><small>Platform Data Lingkungan</small></span></a>
- <nav class="side-nav"><?php foreach(nav_groups($u) as [$gl,$items]):?><div class="nav-label"><?=e($gl)?></div><?php foreach($items as [$k,$h,$l,$ic]):?><a class="nav-i<?=$o['active']===$k?' on':''?>" href="<?=$h?>" data-keep-skip<?=$o['active']===$k?' aria-current="page"':''?> title="<?=e($l)?>"><?=icon($ic)?><span><?=e($l)?></span></a><?php endforeach;endforeach?></nav>
- <?php if($u):?><a class="side-user" href="/akun" title="Akun saya"><?=avatar_html($u['name'])?><span class="su-t"><b><?=e(mb_strimwidth($u['name'],0,24,'…'))?></b><small><?=e(role_label($u['role']))?></small></span></a><?php endif?>
- <div class="side-foot"><span>© <?=date('Y')?> EcoTrack</span><button class="collapse-btn" id="ecoCollapse" type="button" aria-label="Ciutkan sidebar"><i class="bi bi-chevron-double-left"></i></button></div>
-</aside>
-<div class="eco-main">
- <header class="eco-top">
-  <button class="icon-btn d-lg-none" id="ecoBurger" type="button" aria-label="Buka menu"><i class="bi bi-list"></i></button>
-  <span class="top-ctx"><?=$u?e(panel_label($u['role'])):'EcoTrack Lampung'?></span>
-  <span class="src-chip d-none d-md-inline-flex"><i class="bi bi-patch-check-fill"></i> Sumber data: SIPSN KLHK</span>
-  <div class="top-actions">
-   <?php if($u):?><?=notif_bell()?><?=user_menu($u)?>
-   <?php else:?><a class="btn btn-outline-success btn-sm" href="/login">Masuk</a><a class="btn btn-eco btn-sm d-none d-md-inline-flex" href="/lapor">Buat Laporan</a><?php endif?>
-  </div>
- </header>
- <?php if($o['nature'])echo '<div class="nature" aria-hidden="true"><i data-bg="/assets/img/hutan.webp"></i><i data-bg="/assets/img/jalur-hutan.webp"></i><i data-bg="/assets/img/mangrove.webp"></i></div>'?>
- <main class="eco-content" id="main">
+ if($c===null&&$u&&$o['h1']){$home=in_array($o['active'],['a-home','p-home'],true);$c=[['Beranda','/'],[panel_label($u['role']),$home?null:home_for($u['role'])]];if(!$home)$c[]=[$o['h1'],null];}
+ echo panel_bar($u,$o);?>
+ <div class="eco-content panel-content">
  <?php foreach(flashes() as [$t,$m]):?><div class="alert alert-<?=e($t)?>" role="alert"><i class="bi bi-<?=$t==='success'?'check-circle-fill':($t==='danger'?'exclamation-octagon-fill':'info-circle-fill')?>"></i><div><?=e($m)?></div></div><?php endforeach?>
  <?=crumbs_html($c?:[])?>
  <?php if($o['h1']):?><div class="page-head"><div class="ph-row"><div><h1><?=e($o['h1'])?></h1><?php if($o['sub']):?><p><?=e($o['sub'])?></p><?php endif?><?=$o['meta']?'<div class="ph-meta">'.$o['meta'].'</div>':''?></div><?=$o['actions']?></div></div><?php endif?>
@@ -164,9 +167,8 @@ function filter_bar(){?>
 
 function page_end(){$o=$GLOBALS['_o']??[];$sh=$o['shell']??'app';$v=ASSET_V;$N=nonce();
  if($sh==='app'):?>
- </main>
- <footer class="eco-foot"><div class="ef-grid"><div><b class="ef-brand">EcoTrack Lampung</b><p>Platform pemantauan data persampahan dan lingkungan hidup Provinsi Lampung.</p></div><div><b>Sumber data</b><p>Sistem Informasi Pengelolaan Sampah Nasional (SIPSN), batas wilayah Kemendagri, dan laporan masyarakat.</p></div><div><b>Catatan</b><p><?=e(UNIT_NOTE)?></p></div></div><div class="ef-copy">© <?=date('Y')?> EcoTrack Lampung. Data diperbarui sesuai pelaporan SIPSN.</div></footer>
-</div>
+ </div></main>
+ <?php pub_footer()?>
 <?php elseif($sh==='pub'):?>
  </main>
  <?php pub_footer()?>

@@ -184,7 +184,6 @@
         { c: 'am', i: 'bi-calendar-day-fill', t: 'Rata-rata Timbulan Harian', v: none ? '—' : fmt(avgH, 1), u: 'ton/hari', d: none ? 'Data tidak tersedia' : 'Rata-rata per kab/kota terdata' },
         { c: 'bl', i: 'bi-geo-alt-fill', t: 'Kabupaten/Kota Terdata', v: String(n), u: 'wilayah', d: s.tahun !== 'all' && s.kab === 'all' && !s.q ? `${Eco.regions.length - n} dari ${Eco.regions.length} belum ada data` : `dari ${Eco.regions.length} kab/kota di Lampung` },
         { c: 'dg', i: 'bi-clock-history', t: 'Tahun Pengamatan', v: `${y0}–${y1}`, u: '', sm: true, d: `${Eco.years.length} tahun · ${Eco.rows.length} baris data` },
-        { c: 'rd', i: 'bi-graph-up-arrow', t: 'Wilayah Timbulan Tertinggi', v: hi ? nameShort(hi.nama) : '—', u: '', d: hi ? `${fmt(hi.tahunan)} ton/tahun${s.tahun === 'all' ? ' (rata-rata)' : ''}` : 'Data tidak tersedia', sm: true }
       ];
       $('#cards').innerHTML = C.map(c => `<div class="stat-card"><div class="sc-i ${c.c}"><i class="bi ${c.i}"></i></div><div class="sc-b"><div class="sc-t">${c.t}</div><div class="sc-v${c.sm ? ' sm' : ''}">${esc(c.v)}${c.u ? '<small>' + c.u + '</small>' : ''}</div><div class="sc-d">${esc(c.d)}</div></div></div>`).join('');
     },
@@ -237,15 +236,12 @@
     },
     rank() {
       const agg = Eco.regionAgg(Eco.filtered()), n = agg.length, box = $('#rankBox');
-      if (!n) { ['cTop', 'cBot'].forEach(k => { Eco.charts[k] && Eco.charts[k].destroy(); delete Eco.charts[k]; }); return empty(box); }
-      if (!$('#cTop')) box.innerHTML = '<h4 class="mini-h"><i class="bi bi-arrow-up-circle-fill text-danger"></i> 5 Tertinggi</h4><div class="rk"><canvas id="cTop"></canvas></div><h4 class="mini-h mt-2"><i class="bi bi-arrow-down-circle-fill text-success"></i> 5 Terendah</h4><div class="rk" id="botWrap"><canvas id="cBot"></canvas></div>';
-      const top = agg.slice(0, 5), bot = agg.slice(Math.max(5, n - 5)).reverse();
+      if (!n) { ['cTop'].forEach(k => { Eco.charts[k] && Eco.charts[k].destroy(); delete Eco.charts[k]; }); return empty(box); }
+      if (!$('#cTop')) box.innerHTML = '<div class="rk rk-lg"><canvas id="cTop"></canvas></div>';
+      const top = agg.slice(0, 5);
       const mk = (id, list, color) => Eco.chart(id, { type: 'bar', data: { labels: list.map(a => nameShort(a.nama)), datasets: [{ data: list.map(a => a.tahunan), backgroundColor: color, borderRadius: 4, maxBarThickness: 16 }] },
         options: { indexAxis: 'y', scales: { x: { ticks: { callback: v => Eco.axis(v) }, title: { display: true, text: 'ton/tahun' } }, y: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${fmt(c.parsed.x)} ton/tahun` } } } } });
-      mk('cTop', top, '#EF4444');
-      if (bot.length) mk('cBot', bot, '#059669');
-      else { Eco.charts.cBot && Eco.charts.cBot.destroy(); delete Eco.charts.cBot; $('#botWrap').innerHTML = '<div class="empty small">Hanya ' + n + ' wilayah terdata, seluruhnya sudah tampil pada daftar tertinggi.</div>'; }
-      if (bot.length && !$('#cBot')) { $('#botWrap').innerHTML = '<canvas id="cBot"></canvas>'; mk('cBot', bot, '#059669'); }
+      mk('cTop', top, '#059669');
     },
     dh() {
       const agg = Eco.regionAgg(Eco.filtered()).sort((a, b) => b.harian - a.harian), box = $('#dhBox');
@@ -273,7 +269,8 @@
         `<div class="ins-grp"><h4><i class="bi bi-lightbulb-fill"></i> Rekomendasi</h4>${(I.rec.slice(0, lim).map(x => insItem(x, 'ins-rec')).join('')) || '<div class="ins ins-rec"><span>Belum ada rekomendasi untuk filter ini.</span></div>'}</div>`;
     },
     render() {
-      this.cards(); this.trend(); this.bar(); this.donut(); this.rank(); this.dh(); this.ins();
+      this.cards(); this.trend(); this.rank(); this.ins();
+      if ($('#barWrap')) this.bar(); if ($('#donutBox')) this.donut(); if ($('#dhBox')) this.dh();
       this.mv && this.mv.update();
     }
   };
