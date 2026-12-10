@@ -39,14 +39,15 @@ function field_err(array $errs,string $k){return isset($errs[$k])?'<div class="f
 function js(string $code){$GLOBALS['_js'][]=$code;}
 function page_start(string $title,array $o=[]){
  $o+=['shell'=>'app','active'=>'','page'=>'','libs'=>[],'js'=>[],'desc'=>'EcoTrack Lampung — platform pemantauan sampah dan lingkungan Provinsi Lampung berbasis data SIPSN, peta spasial, dan pelaporan masyarakat.','h1'=>'','sub'=>'','filters'=>false,'solid'=>false,'nature'=>false,'bodyclass'=>'','actions'=>'','crumbs'=>null,'meta'=>''];
- $GLOBALS['_o']=$o;$GLOBALS['_js']=[];secure_headers();header('Content-Type: text/html; charset=utf-8');if(preg_match('#^/(admin|petugas|akun|login|daftar|lupa-sandi|reset-sandi)#',req_path()))header('X-Robots-Tag: noindex, nofollow');header('Cache-Control: private, no-cache');
+ $GLOBALS['_o']=$o;$GLOBALS['_js']=[];secure_headers();header('Content-Type: text/html; charset=utf-8');$priv=preg_match('#^/(admin|petugas|akun|login|daftar|lupa-sandi|reset-sandi)#',req_path());if($priv)header('X-Robots-Tag: noindex, nofollow');header('Cache-Control: '.($priv||preg_match('#^/(lapor|cek)#',req_path())?'private, no-store':'private, no-cache'));
  $u=user();$GLOBALS['_u']=$u;$v=ASSET_V;$sh=$o['shell'];
  $cls=trim(($sh==='app'?'panel-pg ':'').(in_array($sh,['pub','data','app','auth'],true)?'pub ':'').($sh==='data'?'data-pg ':'').($o['nature']?'has-nature ':'').$o['bodyclass']);
  ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title><?=e($title)?> | EcoTrack Lampung</title><meta name="description" content="<?=e($o['desc'])?>"><meta name="theme-color" content="#14532D">
 <meta property="og:title" content="<?=e($title)?> | EcoTrack Lampung"><meta property="og:description" content="<?=e($o['desc'])?>"><meta property="og:type" content="website"><meta property="og:image" content="/assets/img/hutan.webp">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%2310B981'/%3E%3Cpath d='M11 27c0-10 6-15 18-15 0 10-5 16-15 16' fill='%2314532D'/%3E%3C/svg%3E">
-<link rel="preload" href="/assets/vendor/fonts/plus-jakarta-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/vendor/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/vendor/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/vendor/fonts/plus-jakarta-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/vendor/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<?php if(!empty($o['dataset'])):?><link rel="preload" href="/sipsn?format=json" as="fetch" crossorigin="anonymous"><?php endif?>
 <link rel="stylesheet" href="/assets/vendor/icons/bootstrap-icons.min.css?v=1.11.3">
 <?php if(in_array('leaflet',$o['libs'])):?><link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css?v=1.9.4"><?php endif?>
 <link rel="stylesheet" href="/assets/app.css?v=<?=$v?>"></head>
@@ -179,11 +180,11 @@ function page_end(){$o=$GLOBALS['_o']??[];$sh=$o['shell']??'app';$v=ASSET_V;$N=n
 <?php else:?></main><?php endif;
  echo '<div class="toasts" id="toasts" aria-live="polite" role="status"></div><div class="scrim" id="scrim"></div>';
  $L=$o['libs']??[];
- if(in_array('leaflet',$L))echo '<script src="/assets/vendor/leaflet/leaflet.js?v=1.9.4"></script>';
- if(in_array('chart',$L))echo '<script src="/assets/vendor/chartjs/chart.umd.min.js?v=4.4.3"></script>';
- echo '<script src="/assets/js/app.js?v='.$v.'"></script>';
- if(!empty($o['dataset']))echo '<script src="/assets/js/eco.js?v='.$v.'"></script>';
- foreach(($o['js']??[]) as $f)echo '<script src="/assets/js/'.e($f).'?v='.$v.'"></script>';
+ if(in_array('leaflet',$L))echo '<script defer src="/assets/vendor/leaflet/leaflet.js?v=1.9.4"></script>';
+ if(in_array('chart',$L))echo '<script defer src="/assets/vendor/chartjs/chart.umd.min.js?v=4.4.3"></script>';
+ echo '<script defer src="/assets/js/app.js?v='.$v.'"></script>';
+ if(!empty($o['dataset']))echo '<script defer src="/assets/js/eco.js?v='.$v.'"></script>';
+ foreach(($o['js']??[]) as $f)echo '<script defer src="/assets/js/'.e($f).'?v='.$v.'"></script>';
  foreach($GLOBALS['_js']??[] as $c)echo '<script nonce="'.$N.'">'.$c.'</script>';
  echo '</body></html>';}
 

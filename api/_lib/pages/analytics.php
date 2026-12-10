@@ -11,21 +11,26 @@ function coverage_info():array{
  $n=array_map('intval',array_column($r,'n'));return ['years'=>array_column($r,'tahun'),'min'=>$n?min($n):0,'max'=>$n?max($n):0,'n'=>$n];}
 
 /* Keterangan sumber, satuan, dan tanggal pembaruan data (dari riwayat impor yang tercatat; tidak dikarang) */
-function src_meta():string{
- $t=null;try{$t=q('SELECT imported_at FROM sipsn_imports WHERE status<>? ORDER BY id DESC LIMIT 1',['rolled_back'])->fetchColumn();}catch(Throwable $x){}
+function src_meta(?string $t=null,bool $query=true):string{
+ if($query&&$t===null){try{$t=q('SELECT imported_at FROM sipsn_imports WHERE status<>? ORDER BY id DESC LIMIT 1',['rolled_back'])->fetchColumn()?:null;}catch(Throwable $x){}}
  return '<span class="pill"><i class="bi bi-patch-check-fill"></i> Sumber: SIPSN KLHK</span><span class="pill"><i class="bi bi-rulers"></i> Satuan: ton/hari &amp; ton/tahun</span><span class="pill"><i class="bi bi-clock-history"></i> '.($t?'Data diperbarui '.e(dt($t,false)):'Tanggal pembaruan tidak tercatat').'</span>';}
 
 function h_dashboard(){
- $rep=null;$bk=0;$bkv=0;$fac=null;$recent=[];$demoN=0;
- try{$rep=q("SELECT COUNT(*) a,SUM(status='Selesai') b,SUM(status IN ('Diverifikasi','Ditugaskan','Dalam Proses')) c,SUM(status='Menunggu') d FROM reports WHERE status<>'Ditolak' AND is_demo=0")->fetch();
-  $rep['pts']=(int)q("SELECT COUNT(*) FROM reports r JOIN locations l ON l.id=r.location_id WHERE l.lat IS NOT NULL AND r.status<>'Ditolak' AND r.is_demo=0")->fetchColumn();
-  $demoN=(int)q("SELECT COUNT(*) FROM reports WHERE status<>'Ditolak' AND is_demo=1")->fetchColumn();
-  $bk=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif'")->fetchColumn();$bkv=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif' AND is_demo=0")->fetchColumn();
-  $fac=q("SELECT COUNT(*) n,COALESCE(SUM(status='Beroperasi'),0) ops FROM facilities")->fetch();
-  $recent=q("SELECT r.ticket,r.title,r.status,r.urgency,r.created_at,c.name cat,l.kabupaten FROM reports r LEFT JOIN report_categories c ON c.id=r.category_id LEFT JOIN locations l ON l.id=r.location_id WHERE r.status<>'Ditolak' AND r.is_demo=0 ORDER BY r.id DESC LIMIT 4")->fetchAll();}catch(Throwable $x){}
+ $rep=null;$bk=0;$bkv=0;$fac=null;$recent=[];$demoN=0;$impAt=null;
+ try{
+  $agg=q("SELECT r.a,r.b,r.c,r.d,r.demo,w.bk,w.bkv,(SELECT imported_at FROM sipsn_imports WHERE COALESCE(status,'applied')<>'rolled_back' ORDER BY id DESC LIMIT 1) imp_at FROM (SELECT SUM(status<>'Ditolak' AND is_demo=0) a,SUM(status='Selesai' AND is_demo=0) b,SUM(status IN ('Diverifikasi','Ditugaskan','Dalam Proses') AND is_demo=0) c,SUM(status='Menunggu' AND is_demo=0) d,SUM(status<>'Ditolak' AND is_demo=1) demo FROM reports) r,(SELECT COUNT(*) bk,COALESCE(SUM(is_demo=0),0) bkv FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif') w")->fetch();
+  $rep=['a'=>(int)$agg['a'],'b'=>(int)$agg['b'],'c'=>(int)$agg['c'],'d'=>(int)$agg['d']];
+  $demoN=(int)$agg['demo'];$bk=(int)$agg['bk'];$bkv=(int)$agg['bkv'];$impAt=$agg['imp_at']?:null;
+ }catch(Throwable $x){
+  try{$r=q("SELECT COUNT(*) a,SUM(status='Selesai') b,SUM(status IN ('Diverifikasi','Ditugaskan','Dalam Proses')) c,SUM(status='Menunggu') d FROM reports WHERE status<>'Ditolak' AND is_demo=0")->fetch();$rep=$r;
+   $demoN=(int)q("SELECT COUNT(*) FROM reports WHERE status<>'Ditolak' AND is_demo=1")->fetchColumn();
+   $bk=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif'")->fetchColumn();$bkv=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif' AND is_demo=0")->fetchColumn();}catch(Throwable $y){}
+ }
+ try{$fac=q("SELECT COUNT(*) n,COALESCE(SUM(status='Beroperasi'),0) ops FROM facilities")->fetch();}catch(Throwable $x){}
+ try{$recent=q("SELECT r.ticket,r.title,r.status,r.urgency,r.created_at,c.name cat,l.kabupaten FROM reports r LEFT JOIN report_categories c ON c.id=r.category_id LEFT JOIN locations l ON l.id=r.location_id WHERE r.status<>'Ditolak' AND r.is_demo=0 ORDER BY r.id DESC LIMIT 4")->fetchAll();}catch(Throwable $x){}
  $u=user();
  $act='<div class="d-flex gap-2 flex-wrap"><button class="btn btn-eco" type="button" id="btnSummary"><i class="bi bi-file-earmark-pdf"></i> Unduh ringkasan (PDF)</button>'.($u&&$u['role']==='admin'?'<a class="btn btn-outline-success" href="/admin/sipsn"><i class="bi bi-arrow-repeat"></i> Kelola data SIPSN</a>':'').'</div>';
- page_start('Dashboard Lingkungan Lampung',['shell'=>'data','meta'=>src_meta(),'active'=>'dash','page'=>'dash','filters'=>true,'nature'=>true,'dataset'=>true,'libs'=>['chart','leaflet'],'js'=>['extras.js','pages.js'],'h1'=>'Selamat datang di EcoTrack Lampung','sub'=>'Pusat pemantauan timbulan sampah 15 kabupaten/kota Provinsi Lampung berbasis data SIPSN, lengkap dengan peta, insight otomatis, dan laporan warga.','actions'=>$act]);?>
+ page_start('Dashboard Lingkungan Lampung',['shell'=>'data','meta'=>src_meta($impAt,$impAt===null),'active'=>'dash','page'=>'dash','filters'=>true,'nature'=>true,'dataset'=>true,'libs'=>['chart','leaflet'],'js'=>['extras.js','pages.js'],'h1'=>'Selamat datang di EcoTrack Lampung','sub'=>'Pusat pemantauan timbulan sampah 15 kabupaten/kota Provinsi Lampung berbasis data SIPSN, lengkap dengan peta, insight otomatis, dan laporan warga.','actions'=>$act]);?>
  <div class="stat-grid" id="cards" data-skel><?php for($i=0;$i<4;$i++):?><div class="stat-card skel"><div class="sc-i"></div><div class="sc-b"><div class="sk l1"></div><div class="sk l2"></div></div></div><?php endfor?></div>
  <h2 class="dash-sec">Timbulan sampah <small>Sumber: SIPSN KLHK</small></h2>
  <div class="dash-grid">
@@ -57,20 +62,49 @@ function h_sipsn(){
  if($fmt!==''){
   if(!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD']))json_out(['ok'=>false,'error'=>'Metode tidak didukung'],405);
   if(!in_array($fmt,['json','csv'],true))json_out(['ok'=>false,'error'=>'Parameter format harus json atau csv'],400);
-  try{$rows=sipsn_all();}catch(Throwable $x){json_out(['ok'=>false,'error'=>'Database tidak dapat diakses. Periksa variabel DB_* dan migrasi database.'],503);}
-  $meta=sipsn_meta($rows);$bad=[];$f=[];
-  $t=trim((string)($_GET['tahun']??''));if($t!==''&&$t!=='all'){if(ctype_digit($t)&&in_array((int)$t,$meta['tahun'],true))$f['tahun']=(int)$t;else $bad[]='tahun';}
-  $k=trim((string)($_GET['kab']??''));if($k!==''&&$k!=='all'){if(in_array($k,array_column($rows,'kabkota'),true)||isset(WILAYAH[$k]))$f['kab']=$k;else $bad[]='kab';}
-  $qq=mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]/u','',(string)($_GET['q']??''))),0,60);
-  $so=(string)($_GET['urut']??'tahun_desc');if(!in_array($so,SORTS,true)){$bad[]='urut';$so='tahun_desc';}
-  $lim=0;$pg=1;if(isset($_GET['limit'])){if(ctype_digit((string)$_GET['limit'])&&$_GET['limit']>=1&&$_GET['limit']<=500)$lim=(int)$_GET['limit'];else $bad[]='limit';}
+  $lim=0;$pg=1;$bad=[];
+  if(isset($_GET['limit'])){if(ctype_digit((string)$_GET['limit'])&&$_GET['limit']>=1&&$_GET['limit']<=500)$lim=(int)$_GET['limit'];else $bad[]='limit';}
   if(isset($_GET['page'])){if(ctype_digit((string)$_GET['page'])&&$_GET['page']>=1)$pg=(int)$_GET['page'];else $bad[]='page';}
-  if($bad)json_out(['ok'=>false,'error'=>'Parameter tidak valid: '.implode(', ',$bad),'tahun_tersedia'=>$meta['tahun']],400);
-  $out=array_values(array_filter($rows,fn($r)=>(!isset($f['tahun'])||$r['tahun']===$f['tahun'])&&(!isset($f['kab'])||$r['kabkota']===$f['kab'])&&($qq===''||mb_stripos($r['kabkota'].' '.$r['tahun'],$qq)!==false)));
-  usort($out,match($so){'tahun_asc'=>fn($a,$b)=>[$a['tahun'],$a['kabkota']]<=>[$b['tahun'],$b['kabkota']],'harian_desc'=>fn($a,$b)=>$b['harian']<=>$a['harian'],'harian_asc'=>fn($a,$b)=>$a['harian']<=>$b['harian'],'tahunan_desc'=>fn($a,$b)=>$b['tahunan']<=>$a['tahunan'],'tahunan_asc'=>fn($a,$b)=>$a['tahunan']<=>$b['tahunan'],'nama'=>fn($a,$b)=>[$a['kabkota'],$a['tahun']]<=>[$b['kabkota'],$b['tahun']],default=>fn($a,$b)=>[$b['tahun'],$a['kabkota']]<=>[$a['tahun'],$b['kabkota']]});
-  $total=count($out);if($lim)$out=array_slice($out,($pg-1)*$lim,$lim);
-  if($fmt==='csv'){while(ob_get_level())ob_end_clean();header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="timbulan_sampah_sipsn.csv"');echo "\xEF\xBB\xBF";$o=fopen('php://output','w');fputcsv($o,SIPSN_COLS);foreach($out as $r)fputcsv($o,[$r['tahun'],$r['periode'],$r['provinsi'],$r['kabkota'],$r['harian'],$r['tahunan']]);exit;}
-  json_out(['ok'=>true,'meta'=>$meta+['filter'=>$f+['q'=>$qq,'urut'=>$so],'total'=>$total,'halaman'=>$lim?$pg:null,'per_halaman'=>$lim?:null],'data'=>$out],200,'public, max-age=0, s-maxage=60, must-revalidate');}
+  $so=(string)($_GET['urut']??'tahun_desc');if(!in_array($so,SORTS,true)){$bad[]='urut';$so='tahun_desc';}
+  $t=trim((string)($_GET['tahun']??''));
+  $k=trim((string)($_GET['kab']??''));
+  $qq=mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]/u','',(string)($_GET['q']??''))),0,60);
+  if($lim>0){
+   try{
+    $idxRows=q('SELECT tahun,periode,nama_kabkota FROM waste_generation_sipsn')->fetchAll();
+   }catch(Throwable $x){json_out(['ok'=>false,'error'=>'Database tidak dapat diakses. Periksa variabel DB_* dan migrasi database.'],503);}
+   $cov=[];$pers=[];$kabs=[];$last=sipsn_last_import();
+   foreach($idxRows as $ir){$cov[(int)$ir['tahun']][$ir['nama_kabkota']]=1;$pers[$ir['periode']]=1;$kabs[$ir['nama_kabkota']]=1;}
+   ksort($cov);$yrs=array_map('intval',array_keys($cov));
+   $wList=[];foreach(WILAYAH as $n=>$kd)$wList[]=['nama'=>$n,'kode'=>$kd];
+   $meta=['sumber'=>'Sistem Informasi Pengelolaan Sampah Nasional (SIPSN) - KLHK','provinsi'=>'Lampung','satuan'=>['harian'=>'ton/hari','tahunan'=>'ton/tahun'],'catatan_satuan'=>UNIT_NOTE,
+    'tahun'=>$yrs,'periode'=>array_keys($pers),'jumlah_baris'=>count($idxRows),'jumlah_wilayah_terdata'=>count($kabs),'jumlah_wilayah_provinsi'=>count(WILAYAH),
+    'cakupan'=>array_map('count',$cov),'wilayah'=>$wList,'import_terakhir'=>$last];
+   $f=[];
+   if($t!==''&&$t!=='all'){if(ctype_digit($t)&&in_array((int)$t,$yrs,true))$f['tahun']=(int)$t;else $bad[]='tahun';}
+   if($k!==''&&$k!=='all'){if(isset($kabs[$k])||isset(WILAYAH[$k]))$f['kab']=$k;else $bad[]='kab';}
+   if($bad)json_out(['ok'=>false,'error'=>'Parameter tidak valid: '.implode(', ',$bad),'tahun_tersedia'=>$yrs],400);
+   $w=['1=1'];$p=[];
+   if(isset($f['tahun'])){$w[]='tahun=?';$p[]=$f['tahun'];}
+   if(isset($f['kab'])){$w[]='nama_kabkota=?';$p[]=$f['kab'];}
+   if($qq!==''){$w[]='(nama_kabkota LIKE ? OR CAST(tahun AS CHAR) LIKE ?)';$lk='%'.str_replace(['%','_'],['\%','\_'],$qq).'%';array_push($p,$lk,$lk);}
+   $ord=match($so){'tahun_asc'=>'tahun ASC,nama_kabkota ASC','harian_desc'=>'jml_timbulan_harian DESC,tahun DESC,nama_kabkota ASC','harian_asc'=>'jml_timbulan_harian ASC,tahun ASC,nama_kabkota ASC','tahunan_desc'=>'jml_timbulan_tahun DESC,tahun DESC,nama_kabkota ASC','tahunan_asc'=>'jml_timbulan_tahun ASC,tahun ASC,nama_kabkota ASC','nama'=>'nama_kabkota ASC,tahun ASC',default=>'tahun DESC,nama_kabkota ASC'};
+   $W=implode(' AND ',$w);$off=($pg-1)*$lim;
+   $total=(int)q("SELECT COUNT(*) FROM waste_generation_sipsn WHERE $W",$p)->fetchColumn();
+   $raw=q("SELECT tahun,periode,nama_provinsi p,nama_kabkota k,jml_timbulan_harian h,jml_timbulan_tahun t FROM waste_generation_sipsn WHERE $W ORDER BY $ord LIMIT $lim OFFSET $off",$p)->fetchAll();
+   $out=array_map(fn($x)=>['tahun'=>(int)$x['tahun'],'periode'=>(string)$x['periode'],'provinsi'=>$x['p'],'kabkota'=>$x['k'],'kode'=>WILAYAH[$x['k']]??null,'harian'=>(float)$x['h'],'tahunan'=>(float)$x['t']],$raw);
+  }else{
+   try{$rows=sipsn_all();}catch(Throwable $x){json_out(['ok'=>false,'error'=>'Database tidak dapat diakses. Periksa variabel DB_* dan migrasi database.'],503);}
+   $meta=sipsn_meta($rows);$f=[];
+   if($t!==''&&$t!=='all'){if(ctype_digit($t)&&in_array((int)$t,$meta['tahun'],true))$f['tahun']=(int)$t;else $bad[]='tahun';}
+   if($k!==''&&$k!=='all'){if(in_array($k,array_column($rows,'kabkota'),true)||isset(WILAYAH[$k]))$f['kab']=$k;else $bad[]='kab';}
+   if($bad)json_out(['ok'=>false,'error'=>'Parameter tidak valid: '.implode(', ',$bad),'tahun_tersedia'=>$meta['tahun']],400);
+   $out=array_values(array_filter($rows,fn($r)=>(!isset($f['tahun'])||$r['tahun']===$f['tahun'])&&(!isset($f['kab'])||$r['kabkota']===$f['kab'])&&($qq===''||mb_stripos($r['kabkota'].' '.$r['tahun'],$qq)!==false)));
+   usort($out,match($so){'tahun_asc'=>fn($a,$b)=>[$a['tahun'],$a['kabkota']]<=>[$b['tahun'],$b['kabkota']],'harian_desc'=>fn($a,$b)=>$b['harian']<=>$a['harian'],'harian_asc'=>fn($a,$b)=>$a['harian']<=>$b['harian'],'tahunan_desc'=>fn($a,$b)=>$b['tahunan']<=>$a['tahunan'],'tahunan_asc'=>fn($a,$b)=>$a['tahunan']<=>$b['tahunan'],'nama'=>fn($a,$b)=>[$a['kabkota'],$a['tahun']]<=>[$b['kabkota'],$b['tahun']],default=>fn($a,$b)=>[$b['tahun'],$a['kabkota']]<=>[$a['tahun'],$b['kabkota']]});
+   $total=count($out);
+  }
+  if($fmt==='csv'){while(ob_get_level())ob_end_clean();header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="timbulan_sampah_sipsn.csv"');header('Cache-Control: public, max-age=0, s-maxage=120, stale-while-revalidate=600');echo "\xEF\xBB\xBF";$o=fopen('php://output','w');fputcsv($o,SIPSN_COLS);foreach($out as $r)fputcsv($o,[$r['tahun'],$r['periode'],$r['provinsi'],$r['kabkota'],$r['harian'],$r['tahunan']]);exit;}
+  json_out(['ok'=>true,'meta'=>$meta+['filter'=>$f+['q'=>$qq,'urut'=>$so],'total'=>$total,'halaman'=>$lim?$pg:null,'per_halaman'=>$lim?:null],'data'=>$out],200,'public, max-age=0, s-maxage=120, stale-while-revalidate=600');}
  $u=user();$adm=$u&&$u['role']==='admin';
  $act=$adm?'<a class="btn btn-eco" href="/admin/sipsn"><i class="bi bi-upload"></i> Impor &amp; kelola dataset</a>':'';
  page_start('Data Timbulan Sampah',['shell'=>'data','meta'=>src_meta(),'active'=>'data','page'=>'data','filters'=>true,'dataset'=>true,'js'=>['extras.js','pages.js'],'h1'=>'Data Timbulan Sampah','sub'=>'Tabel data timbulan sampah kabupaten/kota Provinsi Lampung dari SIPSN KLHK. Gunakan filter, pencarian, dan urutan untuk menelusuri data; klik baris untuk melihat detail.','actions'=>$act]);?>
@@ -124,7 +158,7 @@ function h_statistik(){
 
 /* ---------------- Peta ---------------- */
 function h_peta(){
- page_start('Peta Persebaran',['shell'=>'data','active'=>'peta','page'=>'peta','filters'=>true,'dataset'=>true,'libs'=>['leaflet'],'js'=>['pages.js'],'h1'=>'Peta Persebaran Timbulan Sampah','sub'=>'Sebaran timbulan sampah kabupaten/kota Provinsi Lampung berdasarkan data SIPSN, dilengkapi layer bank sampah, fasilitas pengolahan, dan laporan masyarakat.']);?>
+ page_start('Peta Persebaran',['shell'=>'data','active'=>'peta','page'=>'peta','filters'=>true,'dataset'=>true,'libs'=>['leaflet'],'js'=>['mapkit.js','pages.js'],'h1'=>'Peta Persebaran Timbulan Sampah','sub'=>'Sebaran timbulan sampah kabupaten/kota Provinsi Lampung berdasarkan data SIPSN, dilengkapi layer bank sampah, fasilitas pengolahan, dan laporan masyarakat.']);?>
  <div class="map-grid">
   <section class="card-eco p-card"><div class="card-h"><h3>Peta Timbulan Sampah</h3><span class="tag" id="mapBasis"></span></div>
    <div class="layer-tg" role="group" aria-label="Layer peta"><label><input type="checkbox" id="layerRep" checked> Laporan warga <small class="text-muted" id="repCount"></small></label><label><input type="checkbox" id="layerBank" checked> Bank sampah <small class="text-muted" id="bankCount"></small></label><label><input type="checkbox" id="layerFac" checked> TPA/TPS3R <small class="text-muted" id="facCount"></small></label></div>

@@ -4,7 +4,7 @@
 error_reporting(E_ALL&~E_DEPRECATED);ini_set('display_errors','0');
 ob_start(); /* SELALU buffer tersarang sendiri: output_buffering server (mis. chunk 4096) tidak boleh membocorkan header lebih awal */
 
-const ASSET_V='20261203a';
+const ASSET_V='20261210a';
 const STATUS=['Menunggu','Diverifikasi','Ditugaskan','Dalam Proses','Selesai','Ditolak'];
 /* Alur status yang diizinkan (admin). Petugas hanya boleh: Ditugaskan->Dalam Proses->Selesai. */
 const FLOW=['Menunggu'=>['Diverifikasi','Ditolak'],'Diverifikasi'=>['Ditugaskan','Ditolak'],'Ditugaskan'=>['Dalam Proses','Diverifikasi','Ditolak'],
@@ -34,14 +34,14 @@ function table_ok(string $t):bool{static $c=[];if(isset($c[$t]))return $c[$t];tr
 
 /* ---------- Sesi (disimpan di DB karena Vercel stateless) ---------- */
 class DbSess implements SessionHandlerInterface{function __construct(private PDO $d){}
+ private function ensure(){$this->d->exec('CREATE TABLE IF NOT EXISTS sessions(id VARCHAR(128) PRIMARY KEY,data MEDIUMTEXT,ts INT,INDEX(ts))');}
  function open($p,$n):bool{return true;}
  function close():bool{return true;}
- function read($id):string|false{$s=$this->d->prepare('SELECT data FROM sessions WHERE id=? AND ts>?');$s->execute([$id,time()-86400]);return (string)$s->fetchColumn();}
- function write($id,$data):bool{$this->d->prepare('REPLACE INTO sessions(id,data,ts) VALUES(?,?,?)')->execute([$id,$data,time()]);return true;}
- function destroy($id):bool{$this->d->prepare('DELETE FROM sessions WHERE id=?')->execute([$id]);return true;}
- function gc($m):int|false{$this->d->prepare('DELETE FROM sessions WHERE ts<?')->execute([time()-86400]);return 1;}}
+ function read($id):string|false{try{$s=$this->d->prepare('SELECT data FROM sessions WHERE id=? AND ts>?');$s->execute([$id,time()-86400]);return (string)$s->fetchColumn();}catch(PDOException $x){if(str_contains($x->getMessage(),"doesn't exist")){$this->ensure();return '';}throw $x;}}
+ function write($id,$data):bool{try{$this->d->prepare('REPLACE INTO sessions(id,data,ts) VALUES(?,?,?)')->execute([$id,$data,time()]);return true;}catch(PDOException $x){if(str_contains($x->getMessage(),"doesn't exist")){$this->ensure();$this->d->prepare('REPLACE INTO sessions(id,data,ts) VALUES(?,?,?)')->execute([$id,$data,time()]);return true;}throw $x;}}
+ function destroy($id):bool{try{$this->d->prepare('DELETE FROM sessions WHERE id=?')->execute([$id]);}catch(Throwable $x){}return true;}
+ function gc($m):int|false{try{$this->d->prepare('DELETE FROM sessions WHERE ts<?')->execute([time()-86400]);}catch(Throwable $x){}return 1;}}
 function boot_session(){if(session_status()===PHP_SESSION_ACTIVE)return;
- try{db()->exec('CREATE TABLE IF NOT EXISTS sessions(id VARCHAR(128) PRIMARY KEY,data MEDIUMTEXT,ts INT,INDEX(ts))');}catch(Throwable $x){}
  session_set_save_handler(new DbSess(db()),true);
  ini_set('session.use_strict_mode',1);ini_set('session.use_only_cookies',1);ini_set('session.cookie_httponly',1);ini_set('session.cookie_samesite','Lax');
  if(is_prod()||(($_SERVER['HTTPS']??'')==='on'))ini_set('session.cookie_secure',1);
@@ -82,6 +82,7 @@ function flashes():array{if(session_status()!==PHP_SESSION_ACTIVE){if(!isset($_C
 /* ---------- Header keamanan & CSP (nonce per request) ---------- */
 function nonce():string{static $n=null;return $n??=rtrim(strtr(base64_encode(random_bytes(16)),'+/','-_'),'=');}
 function secure_headers(){if(headers_sent())return;
+ @header_remove('X-Powered-By');
  header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-".nonce()."'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://res.cloudinary.com; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
  header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: strict-origin-when-cross-origin');
  header('Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()');
@@ -113,7 +114,7 @@ function color(string $s):string{return ['Menunggu'=>'#EF4444','Diverifikasi'=>'
 function mask_phone(string $p):string{$l=strlen($p);return $l>6?substr($p,0,4).str_repeat('•',$l-7).substr($p,-3):$p;}
 
 /* ---------- JSON & halaman galat ---------- */
-function json_out($a,int $code=200,string $cache=''){while(ob_get_level())ob_end_clean();http_response_code($code);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: '.($cache?:'no-store'));header('X-Content-Type-Options: nosniff');echo json_encode($a,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_PARTIAL_OUTPUT_ON_ERROR);exit;}
+function json_out($a,int $code=200,string $cache=''){while(ob_get_level())ob_end_clean();http_response_code($code);@header_remove('X-Powered-By');header('Content-Type: application/json; charset=utf-8');header('Cache-Control: '.($cache?:'no-store'));header('X-Content-Type-Options: nosniff');echo json_encode($a,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_PARTIAL_OUTPUT_ON_ERROR);exit;}
 function error_page(int $code,string $title,string $msg){if(wants_json())json_out(['ok'=>false,'error'=>$msg],$code);
  require_once __DIR__.'/layout.php';http_response_code($code);page_start($title,['shell'=>'pub','solid'=>true]);
  echo '<section class="wrap narrow-sm" style="padding:8rem 0 3rem;text-align:center"><div class="empty"><i class="bi bi-compass" style="font-size:3rem;color:var(--emerald)"></i><h1>'.e($title).'</h1><p class="text-muted">'.e($msg).'</p><div class="d-flex gap-2 justify-content-center mt-3"><a class="btn btn-eco" href="/">Ke Beranda</a><a class="btn btn-outline-success" href="javascript:history.back()">Kembali</a></div></div></section>';page_end();exit;}
@@ -177,11 +178,12 @@ function assign_report(int $rid,int $officerId,array $by):void{
  notify_user((int)$o['user_id'],"Penugasan baru: laporan {$r['ticket']}.",'/petugas/tugas/'.$rid,'tugas');}
 
 /* ---------- Dataset SIPSN (satu-satunya sumber data timbulan sampah) ---------- */
-function sipsn_all():array{
+function sipsn_all():array{static $c=null;if($c!==null)return $c;
  $r=q('SELECT tahun,periode,nama_provinsi p,nama_kabkota k,jml_timbulan_harian h,jml_timbulan_tahun t FROM waste_generation_sipsn ORDER BY tahun,nama_kabkota')->fetchAll();
- return array_map(fn($x)=>['tahun'=>(int)$x['tahun'],'periode'=>(string)$x['periode'],'provinsi'=>$x['p'],'kabkota'=>$x['k'],'kode'=>WILAYAH[$x['k']]??null,'harian'=>(float)$x['h'],'tahunan'=>(float)$x['t']],$r);}
+ return $c=array_map(fn($x)=>['tahun'=>(int)$x['tahun'],'periode'=>(string)$x['periode'],'provinsi'=>$x['p'],'kabkota'=>$x['k'],'kode'=>WILAYAH[$x['k']]??null,'harian'=>(float)$x['h'],'tahunan'=>(float)$x['t']],$r);}
+function sipsn_last_import():?array{try{return q("SELECT source,imported_at,version FROM sipsn_imports WHERE COALESCE(status,'applied')='applied' ORDER BY id DESC LIMIT 1")->fetch()?:null;}catch(Throwable $x){try{return q('SELECT source,imported_at FROM sipsn_imports ORDER BY id DESC LIMIT 1')->fetch()?:null;}catch(Throwable $y){return null;}}}
 function sipsn_meta(array $rows):array{$cov=[];foreach($rows as $r)$cov[$r['tahun']][$r['kabkota']]=1;ksort($cov);
- $last=null;try{$last=q("SELECT source,imported_at,version FROM sipsn_imports WHERE COALESCE(status,'applied')='applied' ORDER BY id DESC LIMIT 1")->fetch()?:null;}catch(Throwable $x){try{$last=q('SELECT source,imported_at FROM sipsn_imports ORDER BY id DESC LIMIT 1')->fetch()?:null;}catch(Throwable $y){}}
+ $last=sipsn_last_import();
  $w=[];foreach(WILAYAH as $n=>$k)$w[]=['nama'=>$n,'kode'=>$k];
  return ['sumber'=>'Sistem Informasi Pengelolaan Sampah Nasional (SIPSN) - KLHK','provinsi'=>'Lampung','satuan'=>['harian'=>'ton/hari','tahunan'=>'ton/tahun'],'catatan_satuan'=>UNIT_NOTE,
   'tahun'=>array_map('intval',array_keys($cov)),'periode'=>array_values(array_unique(array_column($rows,'periode'))),'jumlah_baris'=>count($rows),

@@ -3,25 +3,50 @@
 require_once __DIR__.'/../layout.php';
 
 function landing_stats():array{
- $o=['years'=>[],'latest'=>null,'prev'=>null,'top'=>[],'yoy'=>null,'ok'=>false];
+ $o=['years'=>[],'latest'=>null,'prev'=>null,'top'=>[],'yoy'=>null,'latestRows'=>[],'ok'=>false];
  try{
-  $o['years']=array_map(fn($r)=>['tahun'=>(int)$r['tahun'],'n'=>(int)$r['n'],'tahunan'=>(float)$r['t'],'harian'=>(float)$r['h']],q('SELECT tahun,COUNT(*) n,SUM(jml_timbulan_tahun) t,SUM(jml_timbulan_harian) h FROM waste_generation_sipsn GROUP BY tahun ORDER BY tahun')->fetchAll());
-  if($o['years']){$o['ok']=true;$o['latest']=end($o['years']);$ly=$o['latest']['tahun'];
-   $o['top']=array_map(fn($r)=>['nama'=>$r['nama_kabkota'],'tahunan'=>(float)$r['t'],'harian'=>(float)$r['h']],q('SELECT nama_kabkota,jml_timbulan_tahun t,jml_timbulan_harian h FROM waste_generation_sipsn WHERE tahun=? ORDER BY jml_timbulan_tahun DESC LIMIT 6',[$ly])->fetchAll());
-   if(count($o['years'])>1){$py=$o['years'][count($o['years'])-2]['tahun'];
-    /* YoY hanya pada wilayah yang ada di KEDUA tahun (sebanding) */
-    $r=q('SELECT SUM(a.jml_timbulan_tahun) cur,SUM(b.jml_timbulan_tahun) prev,COUNT(*) n FROM waste_generation_sipsn a JOIN waste_generation_sipsn b ON b.nama_kabkota=a.nama_kabkota AND b.tahun=? WHERE a.tahun=?',[$py,$ly])->fetch();
-    if($r&&$r['n']&&$r['prev']>0)$o['yoy']=['pct'=>($r['cur']-$r['prev'])/$r['prev']*100,'n'=>(int)$r['n'],'from'=>$py,'to'=>$ly];}}
+  $rows=q('SELECT tahun,nama_kabkota,jml_timbulan_harian h,jml_timbulan_tahun t FROM waste_generation_sipsn ORDER BY tahun,jml_timbulan_tahun DESC')->fetchAll();
+  if(!$rows)return $o;
+  $byY=[];
+  foreach($rows as $r){
+   $y=(int)$r['tahun'];$k=$r['nama_kabkota'];$h=(float)$r['h'];$t=(float)$r['t'];
+   if(!isset($byY[$y]))$byY[$y]=['tahun'=>$y,'n'=>0,'tahunan'=>0.0,'harian'=>0.0,'rows'=>[]];
+   $byY[$y]['n']++;$byY[$y]['tahunan']+=$t;$byY[$y]['harian']+=$h;
+   $byY[$y]['rows'][$k]=['nama'=>$k,'kode'=>WILAYAH[$k]??null,'kabkota'=>$k,'tahunan'=>$t,'harian'=>$h];
+  }
+  ksort($byY);
+  $o['years']=array_map(fn($x)=>['tahun'=>$x['tahun'],'n'=>$x['n'],'tahunan'=>$x['tahunan'],'harian'=>$x['harian']],array_values($byY));
+  $o['ok']=true;
+  $last=end($byY);
+  $o['latest']=['tahun'=>$last['tahun'],'n'=>$last['n'],'tahunan'=>$last['tahunan'],'harian'=>$last['harian']];
+  $o['top']=array_map(fn($x)=>['nama'=>$x['nama'],'tahunan'=>$x['tahunan'],'harian'=>$x['harian']],array_slice(array_values($last['rows']),0,6));
+  $o['latestRows']=array_map(fn($x)=>['kode'=>$x['kode'],'kabkota'=>$x['kabkota'],'harian'=>$x['harian'],'tahunan'=>$x['tahunan']],array_values($last['rows']));
+  if(count($byY)>1){
+   $keys=array_keys($byY);$py=$keys[count($keys)-2];$prevRows=$byY[$py]['rows'];
+   $cur=0.0;$prev=0.0;$n=0;
+   foreach($last['rows'] as $k=>$lr){if(isset($prevRows[$k])){$cur+=$lr['tahunan'];$prev+=$prevRows[$k]['tahunan'];$n++;}}
+   if($n&&$prev>0)$o['yoy']=['pct'=>($cur-$prev)/$prev*100,'n'=>$n,'from'=>$py,'to'=>$last['tahun']];
+  }
  }catch(Throwable $x){}
  return $o;}
 
 function h_home(){
  $S=landing_stats();$rep=['total'=>0,'selesai'=>0,'proses'=>0];$banks=[];$nb=0;$nbv=0;$comp=[];
- try{$r=q("SELECT COUNT(*) t,SUM(status='Selesai') s,SUM(status IN ('Diverifikasi','Ditugaskan','Dalam Proses')) p FROM reports WHERE status<>'Ditolak' AND is_demo=0")->fetch();$rep=['total'=>(int)$r['t'],'selesai'=>(int)$r['s'],'proses'=>(int)$r['p']];}catch(Throwable $x){} /* laporan simulasi (is_demo) tidak dihitung sebagai laporan masyarakat */
- try{$nb=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif'")->fetchColumn();$nbv=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif' AND is_demo=0")->fetchColumn();$banks=array_slice(bank_rows_safe(),0,3);}catch(Throwable $x){}
+ try{
+  $agg=q("SELECT r.t,r.s,r.p,w.nb,w.nbv FROM (SELECT COUNT(*) t,COALESCE(SUM(status='Selesai'),0) s,COALESCE(SUM(status IN ('Diverifikasi','Ditugaskan','Dalam Proses')),0) p FROM reports WHERE status<>'Ditolak' AND is_demo=0) r,(SELECT COUNT(*) nb,COALESCE(SUM(is_demo=0),0) nbv FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif') w")->fetch();
+  $rep=['total'=>(int)$agg['t'],'selesai'=>(int)$agg['s'],'proses'=>(int)$agg['p']];
+  $nb=(int)$agg['nb'];$nbv=(int)$agg['nbv'];
+ }catch(Throwable $x){
+  try{$r=q("SELECT COUNT(*) t,SUM(status='Selesai') s,SUM(status IN ('Diverifikasi','Ditugaskan','Dalam Proses')) p FROM reports WHERE status<>'Ditolak' AND is_demo=0")->fetch();$rep=['total'=>(int)$r['t'],'selesai'=>(int)$r['s'],'proses'=>(int)$r['p']];}catch(Throwable $y){}
+  try{$nb=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif'")->fetchColumn();$nbv=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif' AND is_demo=0")->fetchColumn();}catch(Throwable $y){}
+ }
+ try{
+  $banks=q("SELECT id,name,kabupaten,kecamatan,hours,is_demo FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif' ORDER BY kabupaten,name LIMIT 3")->fetchAll();
+  foreach($banks as &$b){if(!empty($b['is_demo']))$b['hours']=null;}unset($b);
+ }catch(Throwable $x){try{$banks=array_slice(bank_rows_safe(),0,3);}catch(Throwable $y){}}
  try{$comp=q('SELECT material,persen,tahun FROM waste_composition WHERE tahun=(SELECT MAX(tahun) FROM waste_composition) AND wilayah=\'Provinsi Lampung\' ORDER BY persen DESC')->fetchAll();}catch(Throwable $x){}
  $L=$S['latest'];
- $data=['years'=>$S['years'],'top'=>$S['top'],'latest'=>$L['tahun']??null,'comp'=>$comp];
+ $data=['years'=>$S['years'],'top'=>$S['top'],'latest'=>$L['tahun']??null,'latestRows'=>$S['latestRows'],'comp'=>$comp];
  page_start('Pantau Lingkungan Lampung',['shell'=>'pub','active'=>'home','page'=>'home','libs'=>['leaflet'],'js'=>['mapkit.js','landing.js'],'desc'=>'EcoTrack Lampung: pantau timbulan sampah 15 kabupaten/kota, jelajahi peta persebaran, temukan bank sampah, dan laporkan masalah lingkungan.']);?>
  <section class="hero" aria-label="Pengantar EcoTrack Lampung">
   <div class="hero-slides" aria-hidden="true">
@@ -75,7 +100,7 @@ function h_home(){
   <div class="sec-in"><?php if($banks):?><div class="feat3"><?php foreach($banks as $i=>$b):?><a class="feat lift rv" style="--d:<?=$i*.08?>s;color:inherit;display:block" href="/banksampah/<?=$b['id']?>"><div class="f-ico"><i class="bi bi-recycle"></i></div><h3><?=e($b['name'])?></h3><p><i class="bi bi-geo-alt"></i> <?=e(trim(($b['kecamatan']?$b['kecamatan'].', ':'').$b['kabupaten']))?></p><p class="small mt-1"><?=e($b['hours']?:'Jam operasional belum dicantumkan')?></p><?php if($b['is_demo']):?><span class="tag tag-warn mt-2"><i class="bi bi-exclamation-triangle-fill"></i> Belum diverifikasi</span><?php endif?></a><?php endforeach?></div>
    <?php else:?><div class="card-eco p-card"><div class="empty"><i class="bi bi-shop"></i><b>Belum ada bank sampah terdaftar</b><span>Administrator dapat menambahkannya dari panel admin.</span></div></div><?php endif?></div></section>
 
- <section class="sec" style="padding-top:2rem"><div class="wrap"><div class="cta-band rv" style="background-image:url(/assets/img/jalur-hutan.webp)"><h2>Mulai langkah kecil untuk Lampung yang lebih bersih.</h2><p>Setiap laporan, setiap kilogram sampah yang dipilah, dan setiap data yang dibuka adalah kontribusi nyata.</p><div class="d-flex gap-2 justify-content-center flex-wrap"><a class="btn btn-lime btn-lg" href="/lapor">Buat laporan</a><a class="btn btn-glass btn-lg" href="/banksampah">Temukan bank sampah</a></div></div>
+ <section class="sec" style="padding-top:2rem"><div class="wrap"><div class="cta-band rv" data-bg="/assets/img/jalur-hutan.webp"><h2>Mulai langkah kecil untuk Lampung yang lebih bersih.</h2><p>Setiap laporan, setiap kilogram sampah yang dipilah, dan setiap data yang dibuka adalah kontribusi nyata.</p><div class="d-flex gap-2 justify-content-center flex-wrap"><a class="btn btn-lime btn-lg" href="/lapor">Buat laporan</a><a class="btn btn-glass btn-lg" href="/banksampah">Temukan bank sampah</a></div></div>
   <p class="text-center text-muted small mt-3">Foto latar adalah foto stok dan ilustrasi dekoratif, bukan dokumentasi fasilitas tertentu.</p></div></section>
  <script type="application/json" id="landData"><?=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP)?></script>
  <?php page_end();}

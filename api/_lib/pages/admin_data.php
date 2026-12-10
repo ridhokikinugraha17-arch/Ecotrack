@@ -14,7 +14,10 @@ function h_admin_banks(){
  if(is_post()){chk();if(inp('act',10)==='delete'){$id=(int)($_POST['id']??0);$r=q('SELECT name FROM waste_banks WHERE id=?',[$id])->fetch();if($r){q('DELETE FROM waste_banks WHERE id=?',[$id]);audit('bank.delete','waste_bank',$id,$r['name']);flash('success','Bank sampah “'.$r['name'].'” dihapus.');}}redirect('/admin/banksampah');}
  $qq=inp('q',60,'get');$st=inp('status',20,'get');$w=['1=1'];$p=[];if($qq!==''){$w[]='(b.name LIKE ? OR b.kabupaten LIKE ? OR b.manager LIKE ?)';$l='%'.str_replace(['%','_'],['\%','\_'],$qq).'%';array_push($p,$l,$l,$l);}if(in_array($st,BANK_STATUS,true)){$w[]='b.status=?';$p[]=$st;}
  $per=12;$pg=page_no();$tot=(int)q('SELECT COUNT(*) FROM waste_banks b WHERE '.implode(' AND ',$w),$p)->fetchColumn();
- $rows=q('SELECT b.*,(SELECT COUNT(*) FROM waste_bank_categories c WHERE c.waste_bank_id=b.id) njenis FROM waste_banks b WHERE '.implode(' AND ',$w)." ORDER BY b.id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$p)->fetchAll();
+ $rows=q('SELECT b.* FROM waste_banks b WHERE '.implode(' AND ',$w)." ORDER BY b.id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$p)->fetchAll();
+ if($rows){$ids=implode(',',array_map('intval',array_column($rows,'id')));$cnts=[];
+  foreach(q("SELECT waste_bank_id,COUNT(*) c FROM waste_bank_categories WHERE waste_bank_id IN ($ids) GROUP BY waste_bank_id")->fetchAll() as $c)$cnts[(int)$c['waste_bank_id']]=(int)$c['c'];
+  foreach($rows as &$rb)$rb['njenis']=$cnts[(int)$rb['id']]??0;unset($rb);}
  page_start('Kelola Bank Sampah',['active'=>'a-bank','page'=>'admin','js'=>[],'h1'=>'Kelola bank sampah','sub'=>'Tambah, ubah, dan nonaktifkan bank sampah yang tampil di direktori publik dan peta.','actions'=>'<a class="btn btn-eco" href="/admin/banksampah/baru"><i class="bi bi-plus-lg"></i> Tambah bank sampah</a>']);
  ?>
  <section class="card-eco p-card"><form class="toolbar" method="get"><input class="grow" name="q" value="<?=e($qq)?>" placeholder="Cari nama, kab/kota, pengelola" maxlength="60"><select name="status"><option value="">Semua status</option><?php foreach(BANK_STATUS as $s):?><option <?=$st===$s?'selected':''?>><?=e($s)?></option><?php endforeach?></select><button class="btn btn-eco btn-sm">Cari</button></form>

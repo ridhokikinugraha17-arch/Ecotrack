@@ -1,37 +1,3 @@
-/* Landing: grafik tren dan peta mini dari data aktual (JSON tertanam + /sipsn?format=json). */
-(function () {
-  'use strict';
-  const { $, esc } = UI;
-  let D = {}; try { D = JSON.parse($('#landData').textContent); } catch (e) {}
-  const nf = (v, d = 0) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: d }).format(v);
-
-  /* --- tren per tahun --- */
-  const cv = $('#lcTrend');
-  if (cv && window.Chart && D.years && D.years.length) {
-    Chart.defaults.font.family = "'Plus Jakarta Sans',system-ui,sans-serif"; Chart.defaults.color = '#64748B';
-    new Chart(cv, { type: 'bar',
-      data: { labels: D.years.map(y => y.tahun), datasets: [{ label: 'Timbulan (ton/tahun)', data: D.years.map(y => Math.round(y.tahunan)), backgroundColor: D.years.map((y, i) => i === D.years.length - 1 ? '#14532D' : '#A7F3D0'), borderRadius: 8, maxBarThickness: 56 }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: UI.reduce ? false : { duration: 900, easing: 'easeOutQuart' },
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => nf(c.parsed.y) + ' ton/tahun', afterLabel: c => D.years[c.dataIndex].n + ' kab/kota terdata' } } },
-        scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { callback: v => nf(v / 1000) + ' rb' } }, x: { grid: { display: false } } } } });
-  } else if (cv) cv.closest('.chart-h').innerHTML = '<div class="empty"><i class="bi bi-bar-chart"></i><span>Belum ada data untuk ditampilkan.</span></div>';
-
-  /* --- peta mini choropleth --- */
-  const el = $('#lcMap'); if (!el || !window.L) return;
-  const map = MapKit.base(el, { zoomControl: true, scrollWheelZoom: false, dragging: true }); MapKit.wheelOnFocus(map);
-  const PAL = ['#D1FAE5', '#6EE7B7', '#10B981', '#065F46'], NODATA = '#E2E8F0';
-  Promise.all([fetch('/assets/data/lampung-kabkota.geojson').then(r => r.json()), D.latest ? fetch('/sipsn?format=json&tahun=' + D.latest).then(r => r.json()) : Promise.resolve({ data: [] })]).then(([geo, s]) => {
-    const by = {}; (s.data || []).forEach(r => (by[r.kode] = r));
-    const vals = (s.data || []).map(r => r.tahunan).sort((a, b) => a - b), q = p => vals.length ? vals[Math.min(vals.length - 1, Math.floor(p * vals.length))] : 0;
-    const br = [q(.25), q(.5), q(.75)], cls = v => (v <= br[0] ? 0 : v <= br[1] ? 1 : v <= br[2] ? 2 : 3);
-    const layer = L.geoJSON(geo, {
-      style: f => { const r = by[f.properties.kode]; return { color: '#fff', weight: 1.2, fillOpacity: .92, fillColor: r ? PAL[cls(r.tahunan)] : NODATA }; },
-      onEachFeature: (f, l) => { const r = by[f.properties.kode]; l.bindTooltip('<b>' + esc(f.properties.nama) + '</b><br>' + (r ? nf(r.tahunan) + ' ton/tahun · ' + nf(r.harian, 1) + ' ton/hari' : 'Data tidak tersedia'), { sticky: true });
-        l.on({ mouseover: () => l.setStyle({ weight: 2.5, color: '#14532D' }), mouseout: () => layer.resetStyle(l) }); l.on('click', () => (location.href = '/peta')); } }).addTo(map);
-    map.fitBounds(layer.getBounds(), { padding: [10, 10] });
-    const lg = $('#lcLeg'); if (lg) lg.innerHTML = vals.length ? ['≤ ' + nf(br[0]), nf(br[0]) + '–' + nf(br[1]), nf(br[1]) + '–' + nf(br[2]), '> ' + nf(br[2])].map((t, i) => '<div><i style="background:' + PAL[i] + '"></i>' + t + '</div>').join('') + '<div><i style="background:' + NODATA + '"></i>Tidak ada data</div><small>ton/tahun · ' + D.latest + '</small>' : '<small>Belum ada data</small>';
-  }).catch(() => { el.innerHTML = '<div class="empty"><i class="bi bi-wifi-off"></i><span>Peta tidak dapat dimuat.</span></div>'; });
-})();
 /* EcoTrack Lampung - modul halaman dashboard. Semua angka dihitung dari dataset SIPSN yang dimuat Eco.load(). */
 (function () {
   'use strict';
@@ -77,8 +43,8 @@
       out.info.push({ t: 'Tahun dengan total tertinggi', d: `<b>${top.tahun}</b> (${fmt(top.sumT)} ton/tahun) pada cakupan ${top.n} kab/kota. Total antartahun tidak setara karena cakupan berbeda (${ya.map(y => y.tahun + ': ' + y.n).join(', ')}).` });
     }
 
-    /* ---- Perubahan sebanding (wilayah yang ada di kedua tahun) ---- */
-    const lfl = Eco.likeForLike(Eco.filtered({ ignoreYear: true }));
+    const allRows = Eco.filtered({ ignoreYear: true });
+    const lfl = Eco.likeForLike(allRows);
     let pair = null;
     if (s.tahun === 'all') pair = lfl[lfl.length - 1] || null; else pair = lfl.find(p => p.ke === +s.tahun) || null;
     let rising = [];
@@ -100,7 +66,7 @@
     }
     const same = [];
     const byR = {};
-    Eco.filtered({ ignoreYear: true }).forEach(r => (byR[r.kabkota] = (byR[r.kabkota] || []).concat(r)));
+    allRows.forEach(r => (byR[r.kabkota] = (byR[r.kabkota] || []).concat(r)));
     Object.values(byR).forEach(list => {
       list.sort((a, b) => a.tahun - b.tahun);
       for (let i = 1; i < list.length; i++) {
@@ -130,7 +96,7 @@
      ===================================================================== */
   async function loadGeo() {
     if (Eco.geo) return Eco.geo;
-    const r = await fetch('/assets/data/lampung-kabkota.geojson');
+    const r = await fetch('/assets/data/lampung-kabkota.geojson', { credentials: 'omit' });
     if (!r.ok) throw new Error('Batas wilayah tidak dapat dimuat (HTTP ' + r.status + ')');
     return (Eco.geo = await r.json());
   }
@@ -186,8 +152,11 @@
         const body = a
           ? `<div class="pop"><b>${esc(n)}</b><div class="pop-sub">${s.tahun === 'all' ? 'Rata-rata ' + a.years[0] + '–' + a.years[a.years.length - 1] + ' (' + a.n + ' tahun data)' : 'Tahun ' + s.tahun}</div><table><tr><td>Timbulan harian</td><td><b>${fmt(a.harian, 2)}</b> ton/hari</td></tr><tr><td>Timbulan tahunan</td><td><b>${fmt(a.tahunan)}</b> ton/tahun</td></tr><tr><td>Kontribusi</td><td>${fmt(a.tahunan / tot * 100, 1)}% dari total terdata</td></tr><tr><td>Kategori</td><td>${classBadge(a.tahunan)}</td></tr></table></div>`
           : `<div class="pop"><b>${esc(n)}</b><div class="pop-sub">${s.tahun === 'all' ? 'Seluruh tahun' : 'Tahun ' + s.tahun}</div><span class="text-muted">Data tidak tersedia</span></div>`;
-        ly.unbindPopup().bindPopup(body);
-        if (!opt.labels) { ly.unbindTooltip().bindTooltip(`<b>${esc(nameShort(n))}</b><br>${a ? fmt(a.tahunan) + ' ton/tahun' : 'Data tidak tersedia'}`, { sticky: true }); }
+        if (ly.getPopup()) ly.setPopupContent(body); else ly.bindPopup(body);
+        if (!opt.labels) {
+          const tt = `<b>${esc(nameShort(n))}</b><br>${a ? fmt(a.tahunan) + ' ton/tahun' : 'Data tidak tersedia'}`;
+          if (ly.getTooltip()) ly.setTooltipContent(tt); else ly.bindTooltip(tt, { sticky: true });
+        }
         else { const t = ly.getTooltip(); t && t.setContent(`<span>${esc(nameShort(n))}</span>`); }
       });
       const rt = rangeText();
@@ -205,8 +174,8 @@
      DASHBOARD
      ===================================================================== */
   const dash = {
-    async init() {
-      this.mv = await Eco.mapView('miniMap', { wheel: false, legendEl: 'miniLeg' });
+    init() {
+      Eco.mapView('miniMap', { wheel: false, legendEl: 'miniLeg' }).then(mv => { this.mv = mv; mv && mv.update(); });
     },
     cards() {
       const s = Eco.state, rows = Eco.filtered(), agg = Eco.regionAgg(rows), n = agg.length;
@@ -218,7 +187,6 @@
         { c: 'am', i: 'bi-calendar-day-fill', t: 'Rata-rata Timbulan Harian', v: none ? '—' : fmt(avgH, 1), u: 'ton/hari', d: none ? 'Data tidak tersedia' : 'Rata-rata per kab/kota terdata' },
         { c: 'bl', i: 'bi-geo-alt-fill', t: 'Kabupaten/Kota Terdata', v: String(n), u: 'wilayah', d: s.tahun !== 'all' && s.kab === 'all' && !s.q ? `${Eco.regions.length - n} dari ${Eco.regions.length} belum ada data` : `dari ${Eco.regions.length} kab/kota di Lampung` },
         { c: 'dg', i: 'bi-clock-history', t: 'Tahun Pengamatan', v: `${y0}–${y1}`, u: '', sm: true, d: `${Eco.years.length} tahun · ${Eco.rows.length} baris data` },
-        { c: 'rd', i: 'bi-graph-up-arrow', t: 'Wilayah Timbulan Tertinggi', v: hi ? nameShort(hi.nama) : '—', u: '', d: hi ? `${fmt(hi.tahunan)} ton/tahun${s.tahun === 'all' ? ' (rata-rata)' : ''}` : 'Data tidak tersedia', sm: true }
       ];
       $('#cards').innerHTML = C.map(c => `<div class="stat-card"><div class="sc-i ${c.c}"><i class="bi ${c.i}"></i></div><div class="sc-b"><div class="sc-t">${c.t}</div><div class="sc-v${c.sm ? ' sm' : ''}">${esc(c.v)}${c.u ? '<small>' + c.u + '</small>' : ''}</div><div class="sc-d">${esc(c.d)}</div></div></div>`).join('');
     },
@@ -271,15 +239,12 @@
     },
     rank() {
       const agg = Eco.regionAgg(Eco.filtered()), n = agg.length, box = $('#rankBox');
-      if (!n) { ['cTop', 'cBot'].forEach(k => { Eco.charts[k] && Eco.charts[k].destroy(); delete Eco.charts[k]; }); return empty(box); }
-      if (!$('#cTop')) box.innerHTML = '<h4 class="mini-h"><i class="bi bi-arrow-up-circle-fill text-danger"></i> 5 Tertinggi</h4><div class="rk"><canvas id="cTop"></canvas></div><h4 class="mini-h mt-2"><i class="bi bi-arrow-down-circle-fill text-success"></i> 5 Terendah</h4><div class="rk" id="botWrap"><canvas id="cBot"></canvas></div>';
-      const top = agg.slice(0, 5), bot = agg.slice(Math.max(5, n - 5)).reverse();
+      if (!n) { ['cTop'].forEach(k => { Eco.charts[k] && Eco.charts[k].destroy(); delete Eco.charts[k]; }); return empty(box); }
+      if (!$('#cTop')) box.innerHTML = '<div class="rk rk-lg"><canvas id="cTop"></canvas></div>';
+      const top = agg.slice(0, 5);
       const mk = (id, list, color) => Eco.chart(id, { type: 'bar', data: { labels: list.map(a => nameShort(a.nama)), datasets: [{ data: list.map(a => a.tahunan), backgroundColor: color, borderRadius: 4, maxBarThickness: 16 }] },
         options: { indexAxis: 'y', scales: { x: { ticks: { callback: v => Eco.axis(v) }, title: { display: true, text: 'ton/tahun' } }, y: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${fmt(c.parsed.x)} ton/tahun` } } } } });
-      mk('cTop', top, '#EF4444');
-      if (bot.length) mk('cBot', bot, '#059669');
-      else { Eco.charts.cBot && Eco.charts.cBot.destroy(); delete Eco.charts.cBot; $('#botWrap').innerHTML = '<div class="empty small">Hanya ' + n + ' wilayah terdata, seluruhnya sudah tampil pada daftar tertinggi.</div>'; }
-      if (bot.length && !$('#cBot')) { $('#botWrap').innerHTML = '<canvas id="cBot"></canvas>'; mk('cBot', bot, '#059669'); }
+      mk('cTop', top, '#059669');
     },
     dh() {
       const agg = Eco.regionAgg(Eco.filtered()).sort((a, b) => b.harian - a.harian), box = $('#dhBox');
@@ -307,7 +272,8 @@
         `<div class="ins-grp"><h4><i class="bi bi-lightbulb-fill"></i> Rekomendasi</h4>${(I.rec.slice(0, lim).map(x => insItem(x, 'ins-rec')).join('')) || '<div class="ins ins-rec"><span>Belum ada rekomendasi untuk filter ini.</span></div>'}</div>`;
     },
     render() {
-      this.cards(); this.trend(); this.bar(); this.donut(); this.rank(); this.dh(); this.ins();
+      this.cards(); this.trend(); this.rank(); this.ins();
+      if ($('#barWrap')) this.bar(); if ($('#donutBox')) this.donut(); if ($('#dhBox')) this.dh();
       this.mv && this.mv.update();
     }
   };
@@ -333,9 +299,13 @@
       const ii = $('#importInfo'); if (ii && Eco.meta.import_terakhir) ii.textContent = 'Import terakhir: ' + Eco.meta.import_terakhir.imported_at + ' (' + Eco.meta.import_terakhir.source + ')';
     },
     sorted() {
-      const { k, dir } = this.sort, rows = Eco.filtered();
+      const { k, dir } = this.sort, s = Eco.state;
+      const ck = s.tahun + '|' + s.kab + '|' + s.q + '|' + k + '|' + dir;
+      if (this._ck === ck && this._sorted) return this._sorted;
+      const rows = [...Eco.filtered()];
       const cmp = (a, b) => (typeof a[k] === 'number' ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]), 'id'));
-      return rows.sort((a, b) => cmp(a, b) * dir || a.tahun - b.tahun || a.kabkota.localeCompare(b.kabkota, 'id'));
+      this._ck = ck;
+      return (this._sorted = rows.sort((a, b) => cmp(a, b) * dir || a.tahun - b.tahun || a.kabkota.localeCompare(b.kabkota, 'id')));
     },
     render() {
       const list = (this.list = this.sorted()), total = list.length, pages = Math.max(1, Math.ceil(total / this.per));
@@ -355,13 +325,15 @@
       add(pg + 1, '&raquo;', pg >= pages);
       const pager = $('#tblPager'); pager.innerHTML = items.join('');
       $$('a', pager).forEach(a => a.addEventListener('click', e => { e.preventDefault(); const p = +a.dataset.p; if (p >= 1 && p <= pages) { this.pg = p; this.render(); } }));
-      /* wilayah tanpa data */
-      const mb = $('#missBox');
-      if (s.tahun !== 'all') {
-        const miss = Eco.missing(s.tahun);
-        mb.hidden = !miss.length;
-        mb.innerHTML = miss.length ? `<b><i class="bi bi-exclamation-circle text-warning"></i> Wilayah tanpa data pada tahun ${s.tahun}</b><p class="small text-muted mb-2 mt-1">Wilayah berikut tidak memiliki data pada SIPSN untuk tahun ini. Ditampilkan sebagai <b>data tidak tersedia</b>, bukan nol.</p><div class="chips">${miss.map(m => `<span class="chip">${esc(m)} <em>Data tidak tersedia</em></span>`).join('')}</div>` : '';
-      } else mb.hidden = true;
+      if (this._missYear !== s.tahun) {
+        this._missYear = s.tahun;
+        const mb = $('#missBox');
+        if (s.tahun !== 'all') {
+          const miss = Eco.missing(s.tahun);
+          mb.hidden = !miss.length;
+          mb.innerHTML = miss.length ? `<b><i class="bi bi-exclamation-circle text-warning"></i> Wilayah tanpa data pada tahun ${s.tahun}</b><p class="small text-muted mb-2 mt-1">Wilayah berikut tidak memiliki data pada SIPSN untuk tahun ini. Ditampilkan sebagai <b>data tidak tersedia</b>, bukan nol.</p><div class="chips">${miss.map(m => `<span class="chip">${esc(m)} <em>Data tidak tersedia</em></span>`).join('')}</div>` : '';
+        } else mb.hidden = true;
+      }
     },
     rowsForExport() { return this.list.map((r, i) => [i + 1, r.tahun, r.periode, r.provinsi, r.kabkota, r.harian, r.tahunan]); },
     head: ['No', 'Tahun', 'Periode', 'Provinsi', 'Kabupaten/Kota', 'Timbulan Harian (ton/hari)', 'Timbulan Tahunan (ton/tahun)'],
@@ -395,35 +367,54 @@
      ===================================================================== */
   const norm = n => String(n || '').replace(/^Kab\. |^Kota /, '').trim().toLowerCase();
   const petaPg = {
-    async init() {
-      this.mv = await Eco.mapView('bigMap', { wheel: true, labels: true });
-      const getJ = u => fetch(u, { headers: { Accept: 'application/json' } }).then(r => r.json()).then(j => j.data || []).catch(() => []);
-      const [reps, banks, facs] = await Promise.all([getJ('/api/peta/laporan'), getJ('/api/banksampah'), getJ('/api/fasilitas')]);
-      this.layers(banks, facs);
-      this.rep = L.layerGroup();
-      const col = s => (s === 'Selesai' ? '#059669' : s === 'Menunggu' ? '#EF4444' : s === 'Ditolak' ? '#64748B' : '#F59E0B');
-      this.markers = reps.map(r => ({ r, m: L.marker([+r.lat, +r.lng], { icon: dot(col(r.status)) }).bindPopup(`<div class="pop"><b>${esc(r.title)}</b><div class="pop-sub">${esc(r.cat)} · ${esc(r.kabupaten)}, ${esc(r.kecamatan || '')}</div>${esc(String(r.created_at).slice(0, 10))}<br>Status: <b>${esc(r.status)}</b>${r.is_demo == 1 ? '<br><small class="text-muted">Data simulasi</small>' : ''}</div>`) }));
-      $('#layerRep').addEventListener('change', () => this.reports());
-      $('#repStatus').addEventListener('change', () => this.reports());
-      this.mv && $('#layerRep').checked && this.rep.addTo(this.mv.map);
-    },
-    layers(banks, facs) {
+    init() {
+      const getJ = u => fetch(u, { credentials: 'omit', headers: { Accept: 'application/json' } }).then(r => r.json()).then(j => j.data || []).catch(() => []);
       const mk = (cls, c) => L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10], popupAnchor: [0, -9], html: '<div class="mk ' + cls + '" style="background:' + c + '"></div>' });
-      this.bank = L.layerGroup(); this.fac = L.layerGroup();
-      banks.filter(b => b.lat != null).forEach(b => L.marker([b.lat, b.lng], { icon: mk('sq', '#10B981') }).bindPopup(`<div class="pop"><b>${esc(b.name)}</b><div class="pop-sub">Bank sampah · ${esc(b.kabupaten || '')}</div>${esc(b.address || '')}<br><a href="/banksampah/${+b.id}">Detail &rarr;</a></div>`).addTo(this.bank));
+      const col = s => (s === 'Selesai' ? '#059669' : s === 'Menunggu' ? '#EF4444' : s === 'Ditolak' ? '#64748B' : '#F59E0B');
       const fc = { TPA: '#7C2D12', TPST: '#9A3412', TPS3R: '#0284C7', RDF: '#6D28D9', 'Bank Sampah Induk': '#047857', Lainnya: '#475569' };
-      facs.forEach(f => L.marker([+f.lat, +f.lng], { icon: mk('sq', fc[f.kind] || '#475569') }).bindPopup(`<div class="pop"><b>${esc(f.name)}</b><div class="pop-sub">${esc(f.kind)} · ${esc(f.kabupaten || '')}</div>Status: ${esc(f.status)}${f.capacity_ton_day ? '<br>Kapasitas: ' + Eco.fmt(+f.capacity_ton_day, 1) + ' ton/hari' : ''}${f.source ? '<br><small class="text-muted">Sumber: ' + esc(f.source) + '</small>' : ''}</div>`).addTo(this.fac));
-      const bind = (id, grp, cnt, n, none) => { const el = $(id); if (!el) return; $(cnt).textContent = n ? n + ' titik' : none; el.addEventListener('change', () => { el.checked ? grp.addTo(this.mv.map) : this.mv.map.removeLayer(grp); }); if (el.checked && this.mv) grp.addTo(this.mv.map); };
-      bind('#layerBank', this.bank, '#bankCount', banks.filter(b => b.lat != null).length, 'belum ada data');
-      bind('#layerFac', this.fac, '#facCount', facs.length, 'belum ada data');
+      this._loaded = {};
+      $('#layerRep').addEventListener('change', () => this.ensureRep().then(() => this.reports()));
+      $('#repStatus').addEventListener('change', () => this.ensureRep().then(() => this.reports()));
+      $('#layerBank').addEventListener('change', () => this.toggleLayer('bank', '#layerBank', '/api/banksampah', '#bankCount', 'belum ada data', list =>
+        list.filter(b => b.lat != null).map(b => ({ lat: b.lat, lng: b.lng, marker: L.marker([b.lat, b.lng], { icon: mk('sq', '#10B981') }).bindPopup(`<div class="pop"><b>${esc(b.name)}</b><div class="pop-sub">Bank sampah · ${esc(b.kabupaten || '')}</div>${esc(b.address || '')}<br><a href="/banksampah/${+b.id}">Detail &rarr;</a></div>`) }))));
+      $('#layerFac').addEventListener('change', () => this.toggleLayer('fac', '#layerFac', '/api/fasilitas', '#facCount', 'belum ada data', list =>
+        list.map(f => ({ lat: +f.lat, lng: +f.lng, marker: L.marker([+f.lat, +f.lng], { icon: mk('sq', fc[f.kind] || '#475569') }).bindPopup(`<div class="pop"><b>${esc(f.name)}</b><div class="pop-sub">${esc(f.kind)} · ${esc(f.kabupaten || '')}</div>Status: ${esc(f.status)}${f.capacity_ton_day ? '<br>Kapasitas: ' + Eco.fmt(+f.capacity_ton_day, 1) + ' ton/hari' : ''}${f.source ? '<br><small class="text-muted">Sumber: ' + esc(f.source) + '</small>' : ''}</div>`) }))));
+
+      this.ensureRep = () => {
+        if (this._loaded.rep) return this._loaded.rep;
+        return (this._loaded.rep = getJ('/api/peta/laporan').then(reps => {
+          this.markers = reps.map(r => ({ r, lat: +r.lat, lng: +r.lng, marker: L.marker([+r.lat, +r.lng], { icon: dot(col(r.status)) }).bindPopup(`<div class="pop"><b>${esc(r.title)}</b><div class="pop-sub">${esc(r.cat)} · ${esc(r.kabupaten)}, ${esc(r.kecamatan || '')}</div>${esc(String(r.created_at).slice(0, 10))}<br>Status: <b>${esc(r.status)}</b>${r.is_demo == 1 ? '<br><small class="text-muted">Data simulasi</small>' : ''}</div>`) }));
+        }));
+      };
+      this.toggleLayer = (key, cbSel, url, cntSel, noneTxt, mapper) => {
+        const el = $(cbSel); if (!el || !this.mv) return;
+        if (!el.checked) { this[key] && this[key].removeFrom(this.mv.map); return; }
+        if (!this._loaded[key]) {
+          this._loaded[key] = getJ(url).then(list => {
+            const items = mapper(list);
+            $(cntSel).textContent = items.length ? items.length + ' titik' : noneTxt;
+            this[key] = MapKit.clusterGroup(this.mv.map, { threshold: 20, color: key === 'bank' ? '#10B981' : '#0284C7' });
+            this[key].setItems(items);
+            if (el.checked) this[key].addTo(this.mv.map);
+          });
+        } else if (this[key]) this[key].addTo(this.mv.map);
+      };
+
+      Eco.mapView('bigMap', { wheel: true, labels: true }).then(mv => {
+        this.mv = mv; if (!mv) return;
+        mv.update();
+        this.rep = MapKit.clusterGroup(mv.map, { threshold: 20, color: '#EF4444' });
+        if ($('#layerRep').checked) this.ensureRep().then(() => this.reports());
+        if ($('#layerBank').checked) $('#layerBank').dispatchEvent(new Event('change'));
+        if ($('#layerFac').checked) $('#layerFac').dispatchEvent(new Event('change'));
+      });
     },
     reports() {
-      if (!this.mv) return;
+      if (!this.mv || !this.markers || !this.rep) return;
       const on = $('#layerRep').checked, st = $('#repStatus').value, s = Eco.state;
-      this.rep.clearLayers();
       const vis = this.markers.filter(x => (st === '' || x.r.status === st) && (s.kab === 'all' || norm(x.r.kabupaten) === norm(s.kab)) && (!s.q || norm(x.r.kabupaten).includes(s.q.toLowerCase().trim())));
-      vis.forEach(x => this.rep.addLayer(x.m));
-      on ? this.rep.addTo(this.mv.map) : this.mv.map.removeLayer(this.rep);
+      this.rep.setItems(vis);
+      on ? this.rep.addTo(this.mv.map) : this.rep.removeFrom(this.mv.map);
       $('#repCount').textContent = vis.length + ' laporan' + (on ? '' : ' (layer nonaktif)');
       $('#repList').innerHTML = vis.length ? vis.slice(0, 30).map(x => `<div class="rep-i"><b>${esc(x.r.title)}</b><small>${esc(x.r.cat)} · ${esc(x.r.kabupaten)} · ${esc(String(x.r.created_at).slice(0, 10))}</small><span class="badge st-${esc(String(x.r.status).toLowerCase().replace(/ /g, '-'))}">${esc(x.r.status)}</span>${x.r.is_demo == 1 ? ' <small class="text-muted">simulasi</small>' : ''}</div>`).join('') : '<div class="empty small">Tidak ada laporan yang cocok.</div>';
     },

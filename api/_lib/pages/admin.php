@@ -11,8 +11,8 @@ function schema_warn(){if(schema_version()<SCHEMA_REQUIRED)echo '<div class="ale
 
 function h_admin_home(){
  $u=need(['admin']);
- $k=q("SELECT COUNT(*) total,SUM(status='Menunggu') w,SUM(status='Diverifikasi') v,SUM(status='Ditugaskan') t,SUM(status='Dalam Proses') p,SUM(status='Selesai') s,SUM(status='Ditolak') x,SUM(urgency='tinggi' AND status NOT IN ('Selesai','Ditolak')) hot FROM reports")->fetch();
- $bk=(int)q("SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif'")->fetchColumn();$us=(int)q('SELECT COUNT(*) FROM users WHERE is_active=1')->fetchColumn();
+ $k=q("SELECT r.*,w.bk,w.us FROM (SELECT COUNT(*) total,COALESCE(SUM(status='Menunggu'),0) w,COALESCE(SUM(status='Diverifikasi'),0) v,COALESCE(SUM(status='Ditugaskan'),0) t,COALESCE(SUM(status='Dalam Proses'),0) p,COALESCE(SUM(status='Selesai'),0) s,COALESCE(SUM(status='Ditolak'),0) x,COALESCE(SUM(urgency='tinggi' AND status NOT IN ('Selesai','Ditolak')),0) hot FROM reports) r,(SELECT (SELECT COUNT(*) FROM waste_banks WHERE COALESCE(status,'Buka')<>'Nonaktif') bk,(SELECT COUNT(*) FROM users WHERE is_active=1) us) w")->fetch();
+ $bk=(int)$k['bk'];$us=(int)$k['us'];
  $wait=q("SELECT r.id,r.ticket,r.title,r.urgency,r.created_at,l.kabupaten FROM reports r LEFT JOIN locations l ON l.id=r.location_id WHERE r.status='Menunggu' ORDER BY FIELD(r.urgency,'tinggi','sedang','rendah'),r.id LIMIT 6")->fetchAll();
  $mon=q("SELECT DATE_FORMAT(created_at,'%Y-%m') m,COUNT(*) n FROM reports WHERE created_at>=DATE_SUB(CURDATE(),INTERVAL 5 MONTH) GROUP BY m ORDER BY m")->fetchAll();
  $log=q('SELECT user_name,role,action,entity,entity_id,detail,created_at FROM audit_log ORDER BY id DESC LIMIT 8')->fetchAll();
@@ -52,7 +52,10 @@ function report_filters():array{$w=['1=1'];$p=[];
 function h_admin_reports(){
  need(['admin']);[$w,$p]=report_filters();$per=15;$pg=page_no();
  $tot=(int)q("SELECT COUNT(*) FROM reports r LEFT JOIN locations l ON l.id=r.location_id WHERE $w",$p)->fetchColumn();
- $rows=q("SELECT r.id,r.ticket,r.title,r.status,r.urgency,r.reporter_name,r.created_at,r.is_demo,c.name cat,l.kabupaten,l.kecamatan,(SELECT u.name FROM report_assignments ra JOIN officers o ON o.id=ra.officer_id JOIN users u ON u.id=o.user_id WHERE ra.report_id=r.id ORDER BY ra.id DESC LIMIT 1) petugas FROM reports r LEFT JOIN report_categories c ON c.id=r.category_id LEFT JOIN locations l ON l.id=r.location_id WHERE $w ORDER BY r.id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$p)->fetchAll();
+ $rows=q("SELECT r.id,r.ticket,r.title,r.status,r.urgency,r.reporter_name,r.created_at,r.is_demo,c.name cat,l.kabupaten,l.kecamatan FROM reports r LEFT JOIN report_categories c ON c.id=r.category_id LEFT JOIN locations l ON l.id=r.location_id WHERE $w ORDER BY r.id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$p)->fetchAll();
+ if($rows){$ids=implode(',',array_map('intval',array_column($rows,'id')));$asg=[];
+  foreach(q("SELECT ra.report_id,u.name FROM report_assignments ra JOIN officers o ON o.id=ra.officer_id JOIN users u ON u.id=o.user_id WHERE ra.report_id IN ($ids) ORDER BY ra.id ASC")->fetchAll() as $a)$asg[(int)$a['report_id']]=$a['name'];
+  foreach($rows as &$rr)$rr['petugas']=$asg[(int)$rr['id']]??null;unset($rr);}
  $cnt=[];foreach(q('SELECT status,COUNT(*) n FROM reports GROUP BY status')->fetchAll() as $r)$cnt[$r['status']]=(int)$r['n'];
  adm('Monitoring Laporan','a-lap',['libs'=>[],'js'=>['admin.js'],'h1'=>'Monitoring laporan masyarakat','sub'=>'Verifikasi, disposisikan ke petugas, dan pantau penyelesaian setiap laporan.']);schema_warn();?>
  <div class="chips mb-3"><a class="chip<?=empty($_GET['status'])?' on':''?>" href="/admin/laporan">Semua <em><?=array_sum($cnt)?></em></a><?php foreach(STATUS as $s):?><a class="chip<?=($_GET['status']??'')===$s?' on':''?>" href="/admin/laporan<?=e(qs(['status'=>$s,'hal'=>null]))?>"><?=e($s)?> <em><?=$cnt[$s]??0?></em></a><?php endforeach?></div>
@@ -140,7 +143,7 @@ function h_admin_users(){
   if(!$gen)redirect('/admin/pengguna');}
  $f=inp('role',12,'get');$qq=inp('q',60,'get');$w=['1=1'];$p=[];if(in_array($f,['admin','petugas','masyarakat'],true)){$w[]='u.role=?';$p[]=$f;}if($qq!==''){$w[]='(u.name LIKE ? OR u.email LIKE ?)';$l='%'.str_replace(['%','_'],['\%','\_'],$qq).'%';array_push($p,$l,$l);}
  $per=15;$pg=page_no();$tot=(int)q('SELECT COUNT(*) FROM users u WHERE '.implode(' AND ',$w),$p)->fetchColumn();
- $rows=q('SELECT u.id,u.name,u.email,u.phone,u.role,u.is_active,u.last_login_at,u.created_at,o.area,(SELECT COUNT(*) FROM reports r WHERE r.user_id=u.id) nlap FROM users u LEFT JOIN officers o ON o.user_id=u.id WHERE '.implode(' AND ',$w)." ORDER BY u.id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$p)->fetchAll();
+ $rows=q('SELECT u.id,u.name,u.email,u.phone,u.role,u.is_active,u.last_login_at,u.created_at,o.area FROM users u LEFT JOIN officers o ON o.user_id=u.id WHERE '.implode(' AND ',$w)." ORDER BY u.id DESC LIMIT $per OFFSET ".(($pg-1)*$per),$p)->fetchAll();
  adm('Manajemen Pengguna','a-user',['js'=>['admin.js'],'h1'=>'Manajemen pengguna','sub'=>'Kelola akun admin, petugas lapangan, dan warga. Pendaftaran publik hanya menghasilkan akun warga.']);
  if($gen):?><div class="alert alert-success"><i class="bi bi-key-fill"></i><div><b>Akun/tautan dibuat untuk <?=e($gen['email'])?>.</b> Salin sekarang — nilai ini <u>tidak akan ditampilkan lagi</u>.<br><?php if(isset($gen['pw'])):?>Kata sandi sementara: <code id="gen"><?=e($gen['pw'])?></code> <button class="btn btn-outline-success btn-sm" data-copy="#gen" type="button">Salin</button><br><small>Minta pengguna menggantinya di menu Akun setelah masuk.</small><?php else:?>Tautan reset (berlaku 1 jam, sekali pakai): <code id="gen" style="word-break:break-all"><?=e($gen['link'])?></code> <button class="btn btn-outline-success btn-sm" data-copy="#gen" type="button">Salin</button><?php endif?></div></div><?php endif?>
  <div class="split s17"><section class="card-eco p-card">

@@ -42,8 +42,7 @@ function h_bank_list(){
  <?php page_end();}
 
 function h_bank_detail(array $m){
- $id=(int)$m[0];$all=q("SELECT id FROM waste_banks WHERE id=? AND COALESCE(status,'Buka')<>'Nonaktif'",[$id])->fetch();if(!$all)error_page(404,'Bank sampah tidak ditemukan','Bank sampah yang Anda cari tidak tersedia atau sudah dinonaktifkan.');
- $b=null;foreach(bank_rows() as $r)if($r['id']===$id){$b=$r;break;}if(!$b)error_page(404,'Bank sampah tidak ditemukan','Data tidak tersedia.');
+ $id=(int)$m[0];$b=bank_by_id($id);if(!$b)error_page(404,'Bank sampah tidak ditemukan','Bank sampah yang Anda cari tidak tersedia atau sudah dinonaktifkan.');
  $d=dir_links($b);$wa=wa_link($b['phone']);
  page_start($b['name'],['shell'=>'pub','solid'=>true,'active'=>'bank','page'=>'bank-detail','libs'=>['leaflet'],'js'=>['mapkit.js','bank.js'],'desc'=>'Detail bank sampah '.$b['name'].' — '.$b['kabupaten'].'.']);?>
  <div class="wrap" style="padding-top:2rem"><a class="small fw-semibold" href="/banksampah"><i class="bi bi-arrow-left"></i> Semua bank sampah</a>

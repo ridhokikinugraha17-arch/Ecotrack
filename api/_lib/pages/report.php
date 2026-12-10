@@ -37,7 +37,7 @@ function h_lapor(){
    notify_role('admin',"Laporan baru {$t}: ".mb_strimwidth($v['title'],0,70,'…').($v['urgency']==='tinggi'?' (URGENSI TINGGI)':''),'/admin/laporan/'.$rid,'baru');
    if($photoErr)flash('warning','Sebagian foto tidak dapat disimpan: '.implode(' ',array_unique($photoErr)));
    redirect('/cek?tiket='.$t.'&baru=1');}}
- page_start('Laporkan Masalah Lingkungan',['shell'=>'pub','active'=>'lapor','page'=>'lapor','libs'=>['leaflet'],'js'=>['mapkit.js','lapor.js'],'desc'=>'Laporkan tumpukan sampah, pencemaran, atau pembakaran sampah di Lampung. Dapatkan nomor tiket dan pantau penanganannya.']);?>
+ page_start('Laporkan Masalah Lingkungan',['shell'=>'pub','active'=>'lapor','page'=>'lapor','libs'=>['leaflet'],'js'=>['mapkit.js','photos.js','lapor.js'],'desc'=>'Laporkan tumpukan sampah, pencemaran, atau pembakaran sampah di Lampung. Dapatkan nomor tiket dan pantau penanganannya.']);?>
  <section class="lapor-hero"><div class="bg" style="background-image:url(/assets/img/sungai.webp)" role="img" aria-label="Ilustrasi aksi bersih sungai"></div>
   <div class="wrap"><span class="eyebrow" style="color:#A7F3D0">Pelaporan Masyarakat</span><h1 class="mt-2">Temukan timbunan liar? Laporkan dalam tiga langkah.</h1><p>Isi formulir, tandai lokasi, lampirkan foto. Anda akan menerima nomor tiket untuk memantau penanganan hingga selesai.</p></div></section>
  <div class="wrap"><div class="lapor-wrap">
